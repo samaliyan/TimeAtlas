@@ -262,7 +262,8 @@ if [ -n "$WID" ]; then
   sleep 2
   for i in 1 2 3; do dump; grep -q 'id/city_name' "$OUT/.ui.xml" && break; adb shell input swipe 900 1200 150 1200 300; sleep 2; done
   shot 20h_city_clock_tehran 1
-  expect "Tehran"
+  NAME=$(python3 -c "import re,sys; t=open(sys.argv[1]).read(); m=re.search(r'text=\"([^\"]*)\"[^>]*resource-id=\"[^\"]*id/city_name\"', t); print(m.group(1) if m else '')" "$OUT/.ui.xml")
+  [ "$NAME" = "Tehran" ] && log "ok: city clock now shows Tehran" || fail "city clock shows '$NAME', expected Tehran"
 else
   fail "city widget id not found"
 fi

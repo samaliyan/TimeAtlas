@@ -664,7 +664,7 @@ public final class MainActivity extends Activity {
         if (customMs < 0) {
             pickTime(city, () -> {
                 // A time earlier than now (picked from "now") means tomorrow.
-                if (customMs >= 0 && customMs <= System.currentTimeMillis()) {
+                if (customMs >= 0 && customMs + 60_000L <= System.currentTimeMillis()) {   // before this minute
                     ZonedDateTime t = Instant.ofEpochMilli(customMs).atZone(ZoneId.of(city.zoneId));
                     setLocal(city, t.toLocalDate().plusDays(1), t.toLocalTime());
                 }

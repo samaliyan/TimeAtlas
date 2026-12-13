@@ -45,7 +45,9 @@ public final class CityClockConfigActivity extends Activity {
         List<City> cities = store.cities();
         // No city chosen yet = follows the home city (also when the home city changes later).
         cityKey = store.cityWidgetCity(widgetId);
-        if (cityKey != null && CityClockProvider.cityFor(this, widgetId) == null) cityKey = null;
+        boolean present = false;
+        for (City x : cities) present |= x.key().equals(cityKey);
+        if (!present) cityKey = null;              // its city was removed: follows home again
         style = store.cityWidgetStyle(widgetId);
         styleAtStart = style;
         final City home = store.home(cities);
@@ -176,28 +178,30 @@ public final class CityClockConfigActivity extends Activity {
     }
 
     private void done() {
-        store.setCityWidget(widgetId, cityKey, style);
-        AppWidgetManager m = AppWidgetManager.getInstance(this);
-        if (m != null) {
-            if (style != styleAtStart) {     // build the widget again so no old colours stay (see WidgetProvider.restyle)
-                try {
-                    m.updateAppWidget(widgetId, new RemoteViews(getPackageName(), R.layout.widget_loading));
-                } catch (RuntimeException ignored) {
-                    // the real update below still runs
-                }
-            }
-            CityClockProvider.update(this, m, widgetId);
-        }
-        Reminders.scheduleNewDay(this);
+        apply();
         finish();
     }
 
     @Override protected void onPause() {
         super.onPause();
-        if (isFinishing()) return;
-        // Left with Home instead of Done: the settings are already saved; draw the widget with them.
+        if (!isFinishing()) apply();             // left with Home instead of Done
+    }
+
+    /** Saves and draws the widget; after a style change it is built again so no old colours stay. */
+    private void apply() {
         store.setCityWidget(widgetId, cityKey, style);
         AppWidgetManager m = AppWidgetManager.getInstance(this);
-        if (m != null) CityClockProvider.update(this, m, widgetId);
+        if (m != null) {
+            if (style != styleAtStart) {
+                try {
+                    m.updateAppWidget(widgetId, new RemoteViews(getPackageName(), R.layout.widget_loading));
+                } catch (RuntimeException ignored) {
+                    // the real update below still runs
+                }
+                styleAtStart = style;
+            }
+            CityClockProvider.update(this, m, widgetId);
+        }
+        Reminders.scheduleNewDay(this);
     }
 }

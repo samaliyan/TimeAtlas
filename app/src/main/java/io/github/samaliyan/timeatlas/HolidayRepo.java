@@ -84,8 +84,11 @@ final class HolidayRepo {
         } catch (RuntimeException e) {
             l = Collections.emptyList();
         }
-        // A download may have replaced the text meanwhile; cache only a result of the current text.
-        if (body.equals(raw.get(c.countryCode + "|" + year))) parsed.put(k, l);
+        // A download may have replaced the text meanwhile; cache only a result of the current text
+        // (checked and stored under the same lock the download uses to replace it).
+        synchronized (parsed) {
+            if (body.equals(raw.get(c.countryCode + "|" + year))) parsed.put(k, l);
+        }
         return l;
     }
 
@@ -162,7 +165,8 @@ final class HolidayRepo {
                     body = b;
                     break;
                 }
-                notCovered++;
+                // "" (404/204) or an empty list = not covered; anything else (a portal page, an error) = failure
+                if (b.isEmpty() || b.trim().equals("[]")) notCovered++;
             } catch (IOException ignored) {
                 // unreachable: try the other version
             }
@@ -187,8 +191,10 @@ final class HolidayRepo {
             if (!tmp.delete()) tmp.deleteOnExit();
             return false;
         }
-        raw.put(key, body);
-        parsed.keySet().removeIf(k -> k.startsWith(cc + "|") && k.endsWith("|" + year));
+        synchronized (parsed) {
+            raw.put(key, body);
+            parsed.keySet().removeIf(k -> k.startsWith(cc + "|") && k.endsWith("|" + year));
+        }
         return true;
     }
 
