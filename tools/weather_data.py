@@ -71,6 +71,9 @@ def geocode_one(p):
     for q in [name, ascii_of(name), name.split(",")[0], name.replace("'", "")] + aliases:
         if q and q not in queries:
             queries.append(q)
+    # Pass 1 per query: a populated place whose name matches the query (Bali -> not "Balikpapan").
+    # If no query gives one, pass 2 accepts any matching feature (islands such as Easter Island).
+    fallback = None
     for q in queries:
         url = "https://geocoding-api.open-meteo.com/v1/search?" + urllib.parse.urlencode(
             {"name": q, "count": 30, "language": "en", "format": "json"})
@@ -80,12 +83,32 @@ def geocode_one(p):
             return f"{name}|{cc}|{zone}|?|?|ERROR {e}", name
         ok = [r for r in res if isinstance(r.get("latitude"), (int, float)) and isinstance(r.get("longitude"), (int, float))
               and (r.get("country_code") or "").upper() == cc and r.get("timezone") and same_zone(r["timezone"], zone)]
-        if ok:
-            rank = {"PPLC": 3, "PPLA": 2, "PPLA2": 1}       # capitals / admin seats first, then population
-            b = max(ok, key=lambda r: (rank.get(r.get("feature_code"), 0), r.get("population") or 0))
-            return (f"{name}|{cc}|{zone}|{b['latitude']:.4f}|{b['longitude']:.4f}|q={q} -> {b.get('name')}, "
-                    f"{b.get('admin1', '')}, pop={b.get('population')}, {b.get('feature_code')}, tz={b.get('timezone')}"), None
+        rank = {"PPLC": 3, "PPLA": 2, "PPLA2": 1}       # capitals / admin seats first, then population
+        key = lambda r: (rank.get(r.get("feature_code"), 0), r.get("population") or 0)
+        good = [r for r in ok if (r.get("feature_code") or "").startswith("PPL") and name_matches(r.get("name", ""), q)]
+        if good:
+            return line(name, cc, zone, q, max(good, key=key)), None
+        named = [r for r in ok if name_matches(r.get("name", ""), q)]
+        if named and fallback is None:
+            fallback = (q, max(named, key=key))
+    if fallback:
+        return line(name, cc, zone, fallback[0], fallback[1]), None
     return f"{name}|{cc}|{zone}|?|?|NOT FOUND (tried {queries})", name
+
+
+def name_matches(found, query):
+    """'Frankfurt am Main' matches 'Frankfurt'; 'Balikpapan' does not match 'Bali'."""
+    f, q = norm(found), norm(query)
+    return f == q or f.startswith(q + " ") or q.startswith(f + " ") or f.replace("saint ", "st ") == q.replace("saint ", "st ")
+
+
+def norm(s):
+    return re.sub(r"[^a-z0-9]+", " ", ascii_of(s).lower().replace("'", "").replace("\u02bb", "")).strip()
+
+
+def line(name, cc, zone, q, b):
+    return (f"{name}|{cc}|{zone}|{b['latitude']:.4f}|{b['longitude']:.4f}|q={q} -> {b.get('name')}, "
+            f"{b.get('admin1', '')}, pop={b.get('population')}, {b.get('feature_code')}, tz={b.get('timezone')}")
 
 
 def geocode():
