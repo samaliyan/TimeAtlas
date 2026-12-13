@@ -11,6 +11,8 @@ import android.util.SizeF;
 import android.view.View;
 import android.widget.RemoteViews;
 
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -27,6 +29,7 @@ final class WidgetRenderer {
     private static final int[] ROW = {R.id.row1, R.id.row2, R.id.row3, R.id.row4};
     private static final int[] NAME = {R.id.row1_name, R.id.row2_name, R.id.row3_name, R.id.row4_name};
     private static final int[] DAY = {R.id.row1_day, R.id.row2_day, R.id.row3_day, R.id.row4_day};
+    private static final int[] JALALI = {R.id.row1_jalali, R.id.row2_jalali, R.id.row3_jalali, R.id.row4_jalali};
     private static final int[] TIME = {R.id.row1_time, R.id.row2_time, R.id.row3_time, R.id.row4_time};
     private static final int[] WX = {R.id.row1_wx, R.id.row2_wx, R.id.row3_wx, R.id.row4_wx};
     private static final int[] TEMP = {R.id.row1_temp, R.id.row2_temp, R.id.row3_temp, R.id.row4_temp};
@@ -81,7 +84,10 @@ final class WidgetRenderer {
             if (i < n) {
                 City city = cities.get(i);
                 v.setViewVisibility(ROW[i], View.VISIBLE);
-                v.setTextViewText(NAME[i], city.name);
+                v.setTextViewText(NAME[i], store.label(city));
+                boolean jal = !grid && store.showJalali(city);
+                v.setViewVisibility(JALALI[i], jal ? View.VISIBLE : View.GONE);
+                if (jal) v.setTextViewText(JALALI[i], "\u00b7 " + Calendars.jalaliLabel(LocalDate.now(ZoneId.of(city.zoneId)), false));
                 v.setString(TIME[i], "setTimeZone", city.zoneId);
                 v.setCharSequence(TIME[i], "setFormat24Hour", f24);
                 v.setCharSequence(TIME[i], "setFormat12Hour", f12);
@@ -134,6 +140,7 @@ final class WidgetRenderer {
             v.setTextColor(NAME[i], text);
             v.setTextColor(TIME[i], text);
             v.setTextColor(DAY[i], sub);
+            v.setTextColor(JALALI[i], sub);
             v.setTextColor(TEMP[i], text);
         }
         v.setTextColor(R.id.widget_empty, text);

@@ -86,12 +86,12 @@ public final class SettingsActivity extends Activity {
             if (i != themeAtStart) recreate();
             else build();
         }));
-        item(getString(R.string.home_city), home != null ? home.name : getString(R.string.home_city_none), v -> {
+        item(getString(R.string.home_city), home != null ? store.label(home) : getString(R.string.home_city_none), v -> {
             if (cities.isEmpty()) return;
             String[] names = new String[cities.size()];
             int sel = 0;
             for (int i = 0; i < cities.size(); i++) {
-                names[i] = cities.get(i).name;
+                names[i] = store.label(cities.get(i));
                 if (cities.get(i).equals(home)) sel = i;
             }
             choose(R.string.home_city, names, sel, i -> {
@@ -99,19 +99,41 @@ public final class SettingsActivity extends Activity {
                 build();
             });
         });
+        String[] jal = {getString(R.string.persian_off), getString(R.string.persian_iran), getString(R.string.persian_all)};
+        item(getString(R.string.persian_date), jal[store.jalali()], v -> choose(R.string.persian_date, jal, store.jalali(), i -> {
+            store.setJalali(i);
+            WidgetProvider.updateAll(this);
+            CityClockProvider.updateAll(this);
+            build();
+        }));
 
         section(R.string.section_weather);
         toggle(getString(R.string.weather_show), getString(R.string.weather_show_hint), store.weatherOn(), on -> {
             store.setWeatherOn(on);
             WidgetProvider.updateAll(this);
+            CityClockProvider.updateAll(this);
             WeatherJob.sync(this);
+            build();                                   // the severe-weather alert depends on this
         });
         String[] units = {getString(R.string.units_metric), getString(R.string.units_imperial)};
         item(getString(R.string.units), units[store.imperial() ? 1 : 0], v -> choose(R.string.units, units, store.imperial() ? 1 : 0, i -> {
             store.setImperial(i == 1);
             WidgetProvider.updateAll(this);
+            CityClockProvider.updateAll(this);
             build();
         }));
+
+        section(R.string.alerts);
+        toggle(getString(R.string.alert_dst), getString(R.string.alert_dst_hint), store.dstAlerts(), on -> {
+            store.setDstAlerts(on);
+            WeatherJob.sync(this);
+            if (on) notificationsCheck();
+        });
+        if (store.weatherOn()) toggle(getString(R.string.alert_weather), getString(R.string.alert_weather_hint), store.weatherAlerts(), on -> {
+            store.setWeatherAlerts(on);
+            WeatherJob.sync(this);
+            if (on) notificationsCheck();
+        });
 
         section(R.string.section_widget);
         item(getString(R.string.widget_settings), getString(R.string.widget_settings_hint),
@@ -131,7 +153,21 @@ public final class SettingsActivity extends Activity {
                         .setNeutralButton("MET Norway", (d, w) -> open("https://api.met.no/"))
                         .setNegativeButton(android.R.string.ok, null)
                         .show());
+        item(getString(R.string.holiday_data), getString(R.string.holiday_data_hint), v ->
+                new AlertDialog.Builder(this, ui.dialogTheme())
+                        .setTitle(R.string.holiday_data)
+                        .setMessage(R.string.holidays_attribution)
+                        .setPositiveButton("Nager.Date", (d, w) -> open("https://date.nager.at/"))
+                        .setNegativeButton(android.R.string.ok, null)
+                        .show());
         item(getString(R.string.source_code), Updater.REPO_URL.replace("https://", ""), v -> open(Updater.REPO_URL));
+    }
+
+    /** Turning an alert on is pointless if the app may not notify; ask (Android 13+) or explain. */
+    private void notificationsCheck() {
+        if (Notifier.allowed(this)) return;
+        if (android.os.Build.VERSION.SDK_INT >= 33 && !store.askedNotificationPermission()) Notifier.askOnce(this, store);
+        else Dialogs.notificationsOff(this, ui);
     }
 
     private void open(String url) {

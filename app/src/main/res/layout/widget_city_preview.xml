@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Picker preview for the single-city widget (sample text). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@android:id/background"
+    tools:ignore="HardcodedText"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_bg"
+    android:gravity="center"
+    android:orientation="vertical"
+    android:padding="10dp">
+
+    <AnalogClock
+        android:id="@+id/preview_city_analog"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginBottom="4dp"
+        android:layout_weight="1"
+        android:dial="@drawable/clock_dial"
+        android:hand_hour="@drawable/clock_hand_hour"
+        android:hand_minute="@drawable/clock_hand_minute" />
+
+    <TextView
+        android:id="@+id/preview_city_name"
+        style="@style/WidgetName"
+        android:text="London"
+        android:layout_width="match_parent"
+        android:gravity="center"
+        android:textSize="13sp" />
+
+    <TextClock
+        android:id="@+id/preview_city_time"
+        style="@style/WidgetTimeGrid"
+        android:layout_height="22dp"
+        android:autoSizeMaxTextSize="16sp" />
+
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_horizontal"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        tools:ignore="UseCompoundDrawables">
+
+        <TextClock
+            android:id="@+id/preview_city_day"
+            style="@style/WidgetDay"
+            android:layout_marginTop="0dp" />
+
+        <TextView
+            android:id="@+id/preview_city_jalali"
+            style="@style/WidgetDay"
+            android:layout_marginStart="4dp"
+            android:layout_marginTop="0dp"
+            android:visibility="gone" />
+
+        <ImageView
+            android:id="@+id/preview_city_wx"
+            android:layout_width="14dp"
+            android:layout_height="14dp"
+            android:layout_marginStart="8dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/wx_partly_day" />
+
+        <TextView
+            android:id="@+id/preview_city_temp"
+            style="@style/WidgetTemp"
+            android:layout_marginEnd="0dp"
+            android:textSize="12sp"
+            android:visibility="gone" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/preview_city_empty"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:text="@string/widget_empty"
+        android:textColor="@color/widget_text"
+        android:textSize="13sp"
+        android:visibility="gone" />
+</LinearLayout>

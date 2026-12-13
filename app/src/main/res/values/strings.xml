@@ -145,4 +145,100 @@
     <string name="widget_add_manual">Long-press your home screen, choose Widgets and find TimeAtlas.</string>
     <string name="widget_min">Keep at least one city</string>
     <string name="widget_no_cities">Add cities in the app first.</string>
+    <!-- Names, Persian date, holidays -->
+    <string name="rename">Rename</string>
+    <string name="rename_title">Name for %1$s</string>
+    <string name="rename_hint">Shown instead of the city name</string>
+    <string name="rename_reset">Use city name</string>
+    <string name="save">Save</string>
+    <string name="cancel">Cancel</string>
+    <string name="persian_date">Persian date</string>
+    <string name="persian_date_hint">Shows the Persian (Jalali) date next to the date, in the app and on widgets.</string>
+    <string name="persian_off">Off</string>
+    <string name="persian_iran">Iran cities</string>
+    <string name="persian_all">All cities</string>
+    <string name="holiday_today">Holiday: %1$s</string>
+    <string name="holiday_on">%1$s: %2$s</string>
+    <string name="weekend_today">Weekend</string>
+    <string name="approximate">approx.</string>
+    <string name="holiday_data">Holiday data</string>
+    <string name="holiday_data_hint">Public holidays and where they come from</string>
+    <string name="holidays_attribution">Public holidays: Nager.Date (date.nager.at). Iran: official calendar of the University of Tehran\'s Geophysics Institute; lunar holidays after the published calendar are approximate.</string>
+
+    <!-- Working hours and planner -->
+    <string name="working_hours">Working hours</string>
+    <string name="working_hours_title">Working hours in %1$s</string>
+    <string name="starts">Starts</string>
+    <string name="ends">Ends</string>
+    <string name="days_off">Days off</string>
+    <string name="reset">Reset</string>
+    <string name="planner">Meeting planner</string>
+    <string name="planner_hint">Tap a city to change its working hours. Tap or drag on the bars to pick a time.</string>
+    <string name="planner_overlap">Everyone is at work</string>
+    <string name="planner_no_overlap">No shared working hours</string>
+    <string name="planner_best">Best option</string>
+    <string name="planner_outside">%1$d of %2$d outside working hours</string>
+    <string name="planner_times_in">Times in %1$s</string>
+    <string name="planner_use">Use this time</string>
+    <string name="planner_need_two">Add at least two cities to plan a meeting.</string>
+    <string name="state_work">At work</string>
+    <string name="state_awake">Free</string>
+    <string name="state_night">Asleep</string>
+    <string name="state_off">Day off</string>
+    <string name="previous_day">Previous day</string>
+    <string name="next_day">Next day</string>
+
+    <!-- Reminders -->
+    <string name="reminders">Reminders</string>
+    <string name="reminder">Reminder</string>
+    <string name="add_reminder">Add reminder</string>
+    <string name="reminder_title_hint">What is it? (optional)</string>
+    <string name="reminder_when">%1$s in %2$s</string>
+    <string name="reminder_in_city">%1$s in %2$s</string>
+    <string name="reminder_here">%1$s here</string>
+    <string name="reminder_lead">in %1$d min</string>
+    <string name="notify_me">Notify me</string>
+    <string name="lead_0">At the time</string>
+    <string name="lead_5">5 min before</string>
+    <string name="lead_15">15 min before</string>
+    <string name="lead_30">30 min before</string>
+    <string name="lead_60">1 hour before</string>
+    <string name="add_to_calendar">Also add to my calendar</string>
+    <string name="reminder_set">Reminder set</string>
+    <string name="reminder_past">That time has already passed. Pick a later time.</string>
+    <string name="no_calendar">No calendar app found</string>
+    <string name="no_reminders">No reminders</string>
+    <string name="no_reminders_hint">Pick a time on the main screen, then tap the bell.</string>
+    <string name="delete">Delete</string>
+    <string name="delete_reminder">Delete reminder %1$s</string>
+    <string name="notifications_off">Notifications are off for TimeAtlas. Turn them on to get reminders and alerts.</string>
+    <string name="open_settings">Open settings</string>
+
+    <!-- Alerts -->
+    <string name="alerts">Alerts</string>
+    <string name="alert_dst">Clock changes</string>
+    <string name="alert_dst_hint">A notice 3 days before daylight saving starts or ends in one of your cities.</string>
+    <string name="alert_weather">Severe weather</string>
+    <string name="alert_weather_hint">Storms, heavy rain, snow, extreme heat or cold and strong wind tomorrow, only when most sources agree.</string>
+    <string name="alert_dst_title">Clock change in %1$s</string>
+    <string name="alert_weather_title">Severe weather tomorrow in %1$s</string>
+    <string name="alert_weather_text">%1$s expected. Most weather sources agree.</string>
+    <string name="channel_reminders">Reminders</string>
+    <string name="channel_reminders_hint">Reminders you set for a time in a city</string>
+    <string name="channel_alerts">Alerts</string>
+    <string name="channel_alerts_hint">Clock changes and severe weather in your cities</string>
+
+    <!-- Sun -->
+    <string name="sunrise">Sunrise</string>
+    <string name="sunset">Sunset</string>
+    <string name="daylight">Daylight</string>
+    <string name="daylight_value">%1$dh %2$02dm</string>
+    <string name="polar_day">The sun does not set today</string>
+    <string name="polar_night">The sun does not rise today</string>
+
+    <!-- City widget -->
+    <string name="city_widget_name">City clock</string>
+    <string name="city_widget_description">One city with an analog clock and weather</string>
+    <string name="city_widget_title">City clock</string>
+    <string name="city_widget_city">City</string>
 </resources>

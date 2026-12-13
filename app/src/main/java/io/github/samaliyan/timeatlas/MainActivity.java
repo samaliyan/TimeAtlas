@@ -8,7 +8,10 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.os.Build;
 import android.os.Bundle;
+import android.provider.CalendarContract;
+import android.text.InputType;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.style.ForegroundColorSpan;
@@ -17,6 +20,8 @@ import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.CheckBox;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.ImageView;
@@ -41,12 +46,17 @@ import java.util.List;
  */
 public final class MainActivity extends Activity {
     private static final String S_CUSTOM = "custom", S_ANCHOR = "anchor", S_EDIT = "edit";
+    private static final int REQ_PLANNER = 7;
+    private static final int[] LEADS = {0, 5, 15, 30, 60};
+    private static final int[] LEAD_NAMES = {R.string.lead_0, R.string.lead_5, R.string.lead_15, R.string.lead_30, R.string.lead_60};
 
     private Store store;
     private Ui ui;
     private boolean uiDark, h24, weatherOn, imperial;
     private WeatherRepo wxRepo;
     private final WeatherRepo.Listener wxListener = this::refresh;
+    private HolidayRepo holidays;
+    private final Runnable holidaysChanged = this::holidaysChanged;
 
     private final List<City> cities = new ArrayList<>();
     private City home;
@@ -59,7 +69,7 @@ public final class MainActivity extends Activity {
     private View emptyView, panel;
     private TextView title, caption, timeLabel, dateLabel;
     private TextView nowBtn, doneBtn;
-    private ImageButton addBtn, menuBtn, shareBtn;
+    private ImageButton addBtn, menuBtn, shareBtn, bellBtn;
     private TimeRulerView ruler;
     private final List<Row> rows = new ArrayList<>();
 
@@ -89,6 +99,8 @@ public final class MainActivity extends Activity {
         setContentView(buildLayout());
         updater = new Updater(this, ui);
         wxRepo = WeatherRepo.get(this);
+        holidays = HolidayRepo.get(this);
+        if (saved == null && (store.dstAlerts() || store.weatherAlerts())) Notifier.askOnce(this, store);
         if (saved == null && store.autoUpdate() && System.currentTimeMillis() - store.lastUpdateCheck() > 60 * 60_000L) {
             updater.check(true);
         }
@@ -105,8 +117,10 @@ public final class MainActivity extends Activity {
         weatherOn = store.weatherOn();
         imperial = store.imperial();
         wxRepo.addListener(wxListener);
+        holidays.addListener(holidaysChanged);
         reload();
         if (weatherOn) wxRepo.refresh(cities, false);
+        holidays.refresh(cities);
         WeatherJob.sync(this);
         if (!receiverOn) {
             IntentFilter f = new IntentFilter(Intent.ACTION_TIME_TICK);
@@ -125,6 +139,19 @@ public final class MainActivity extends Activity {
             receiverOn = false;
         }
         wxRepo.removeListener(wxListener);
+        holidays.removeListener(holidaysChanged);
+    }
+
+    @Override protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request == REQ_PLANNER && result == RESULT_OK && data != null) {
+            long t = data.getLongExtra(PlannerActivity.RESULT_TIME, -1);
+            if (t < 0) return;
+            customMs = t;
+            anchorKey = null;            // the planner works in the home city's clock
+            refresh();
+            ruler.setTime(customMs);
+        }
     }
 
     @Override protected void onDestroy() {
@@ -242,6 +269,9 @@ public final class MainActivity extends Activity {
         top.setPadding(ui.dp(20), 0, ui.dp(8), 0);
         caption = ui.line(13, ui.sub, Ui.REGULAR);
         top.addView(caption, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        bellBtn = ui.iconButton(Icons.Kind.BELL, ui.sub, getString(R.string.add_reminder));
+        bellBtn.setOnClickListener(v -> addReminder());
+        top.addView(bellBtn, new LinearLayout.LayoutParams(ui.dp(44), ui.dp(44)));
         shareBtn = ui.iconButton(Icons.Kind.SHARE, ui.sub, getString(R.string.share));
         shareBtn.setOnClickListener(v -> share());
         top.addView(shareBtn, new LinearLayout.LayoutParams(ui.dp(44), ui.dp(44)));
@@ -288,7 +318,7 @@ public final class MainActivity extends Activity {
         final City city;
         final ZoneId zone;
         final LinearLayout root;
-        final TextView name, sub, time, day;
+        final TextView name, sub, time, day, note;
         final ImageView dayIcon, handle;
         final ImageButton remove;
         final LinearLayout right, wx;
@@ -296,6 +326,7 @@ public final class MainActivity extends Activity {
         final TextView wxTemp;
         Boolean shownHighlight, shownDay;      // avoids rebuilding drawables on every frame of a ruler drag
         int shownWx;
+        LocalDate noteDate;                    // date the note line was computed for
         WeatherRepo.Place place;               // resolved once; null until the city has coordinates
 
         @SuppressLint("ClickableViewAccessibility")   // reordering is also in the row menu (Move up / Move down)
@@ -307,7 +338,7 @@ public final class MainActivity extends Activity {
             root.setMinimumHeight(ui.dp(76));
             root.setPadding(ui.dp(18), ui.dp(12), ui.dp(16), ui.dp(12));
 
-            remove = ui.iconButton(Icons.Kind.REMOVE, ui.danger, getString(R.string.remove_city, c.name));
+            remove = ui.iconButton(Icons.Kind.REMOVE, ui.danger, getString(R.string.remove_city, store.label(c)));
             remove.setPadding(ui.dp(10), ui.dp(10), ui.dp(10), ui.dp(10));
             remove.setOnClickListener(v -> removeCity(city));
             LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(ui.dp(44), ui.dp(44));
@@ -318,12 +349,17 @@ public final class MainActivity extends Activity {
             LinearLayout left = new LinearLayout(MainActivity.this);
             left.setOrientation(LinearLayout.VERTICAL);
             name = ui.line(18, ui.text, Ui.MEDIUM);
-            name.setText(c.name);
+            name.setText(store.label(c));
             sub = ui.line(13, ui.sub, Ui.REGULAR);
             left.addView(name);
             LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             slp.topMargin = ui.dp(6);
             left.addView(sub, slp);
+            note = ui.line(12, ui.sub, Ui.MEDIUM);
+            note.setVisibility(View.GONE);
+            LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            nlp.topMargin = ui.dp(4);
+            left.addView(note, nlp);
             root.addView(left, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
 
             // Weather at the shown moment: icon above temperature; opens the forecast.
@@ -391,7 +427,11 @@ public final class MainActivity extends Activity {
             remove.setVisibility(e ? View.VISIBLE : View.GONE);
             handle.setVisibility(e ? View.VISIBLE : View.GONE);
             right.setVisibility(e ? View.GONE : View.VISIBLE);
-            if (e) wx.setVisibility(View.GONE);
+            if (e) {
+                wx.setVisibility(View.GONE);
+                note.setVisibility(View.GONE);
+                noteDate = null;
+            }
             root.setClickable(!e);
             root.setLongClickable(!e);
         }
@@ -431,11 +471,15 @@ public final class MainActivity extends Activity {
             ZonedDateTime t = at.atZone(z);
             r.time.setText(TimeMath.time(t, h24));
             int shift = TimeMath.dayShift(homeDate, t.toLocalDate());
-            String dayText = TimeMath.day(t) + (shift != 0 ? "  " + TimeMath.dayShiftLabel(shift) : "");
+            String dayText = TimeMath.day(t)
+                    + (store.showJalali(r.city) ? "  ·  " + Calendars.jalaliLabel(t.toLocalDate(), false) : "")
+                    + (shift != 0 ? "  " + TimeMath.dayShiftLabel(shift) : "");
             r.day.setText(dayText);
             r.day.setTextColor(shift != 0 ? ui.accent : ui.sub);
             boolean isHome = r.city.equals(home);
-            SpannableStringBuilder sb = new SpannableStringBuilder(r.city.countryName()).append("  ·  ");
+            String label = store.label(r.city);
+            SpannableStringBuilder sb = new SpannableStringBuilder(label.equals(r.city.name) ? r.city.countryName()
+                    : r.city.name + ", " + r.city.countryName()).append("  ·  ");
             if (isHome) {
                 int s = sb.length();
                 sb.append(getString(R.string.home));
@@ -444,6 +488,7 @@ public final class MainActivity extends Activity {
                 sb.append(TimeMath.diffLabel(TimeMath.diffSeconds(homeZone, z, at)));
             }
             r.sub.setText(sb);
+            if (!editMode && !t.toLocalDate().equals(r.noteDate)) updateNote(r, t);
             Weather.Hour wh = null;
             if (weatherOn && !editMode) {
                 if (r.place == null) r.place = wxRepo.place(r.city);
@@ -459,7 +504,7 @@ public final class MainActivity extends Activity {
                 }
                 r.wxTemp.setText(Weather.temp(wh.temp, imperial));
                 wxText = wh.label() + " " + Weather.temp(wh.temp, imperial);
-                r.wx.setContentDescription(getString(R.string.weather_in, r.city.name) + ": " + wxText);
+                r.wx.setContentDescription(getString(R.string.weather_in, label) + ": " + wxText);
                 r.wx.setVisibility(View.VISIBLE);
                 r.dayIcon.setVisibility(View.GONE);          // the weather icon already shows day or night
             } else {
@@ -478,7 +523,8 @@ public final class MainActivity extends Activity {
                 r.shownHighlight = highlighted;
                 r.root.setBackground(ui.ripple(highlighted ? ui.outline(ui.accentSoft, ui.accent, 20) : ui.round(ui.surface, 20), 20));
             }
-            r.root.setContentDescription(r.city.name + ", " + TimeMath.time(t, h24) + ", " + dayText + ", " + sb
+            r.root.setContentDescription(label + ", " + TimeMath.time(t, h24) + ", " + dayText + ", " + sb
+                    + (r.note.getVisibility() == View.VISIBLE ? ", " + r.note.getText() : "")
                     + (wxText.isEmpty() ? "" : ", " + wxText));
         }
 
@@ -487,11 +533,42 @@ public final class MainActivity extends Activity {
         timeLabel.setText(TimeMath.time(a, h24));
         dateLabel.setText(TimeMath.day(a));
         dateLabel.setContentDescription(getString(R.string.change_date, TimeMath.day(a)));
-        String an = anchor != null ? anchor.name : "";
+        String an = anchor != null ? store.label(anchor) : "";
         caption.setText(live ? getString(R.string.caption_live, an) : getString(R.string.caption_custom, an));
         nowBtn.setVisibility(live ? View.INVISIBLE : View.VISIBLE);
         ruler.setZone(az, h24);
         if (live) ruler.setTime(nowMs);
+    }
+
+    private void holidaysChanged() {
+        for (Row r : rows) r.noteDate = null;
+        refresh();
+    }
+
+    /**
+     * The note under a city: public holiday on the shown date, a clock change within a week, or "Weekend".
+     * Recomputed only when the shown date of that city changes.
+     */
+    private void updateNote(Row r, ZonedDateTime t) {
+        LocalDate d = t.toLocalDate();
+        r.noteDate = d;
+        List<String> parts = new ArrayList<>();
+        int color = ui.sub;
+        for (Calendars.Holiday h : holidays.on(r.city, d)) {
+            if (parts.isEmpty()) color = ui.danger;
+            parts.add(h.name + (h.approximate ? " (" + getString(R.string.approximate) + ")" : ""));
+        }
+        String holidayText = parts.isEmpty() ? "" : getString(R.string.holiday_today, String.join(", ", parts));
+        java.time.zone.ZoneOffsetTransition change = Planner.nextClockChange(r.zone, t.toInstant().toEpochMilli(), 7);
+        String text = holidayText;
+        if (change != null) {
+            text += (text.isEmpty() ? "" : "  ·  ") + Planner.clockChangeLabel(change, r.zone);
+            if (holidayText.isEmpty()) color = ui.accent;
+        }
+        if (text.isEmpty() && store.workWeek(r.city).weekend.contains(d.getDayOfWeek())) text = getString(R.string.weekend_today);
+        r.note.setText(text);
+        r.note.setTextColor(color);
+        r.note.setVisibility(text.isEmpty() ? View.GONE : View.VISIBLE);
     }
 
     // ------------------------------------------------------------------ choosing a moment
@@ -507,13 +584,19 @@ public final class MainActivity extends Activity {
     }
 
     private void pickTime(City city) {
+        pickTime(city, null);
+    }
+
+    /** Time picker for a city; {@code then} runs after the new moment is set. */
+    private void pickTime(City city, Runnable then) {
         if (city == null) return;
         final ZonedDateTime cur = shownInstant().atZone(ZoneId.of(city.zoneId));
         TimePickerDialog d = new TimePickerDialog(this, ui.pickerTheme(), (v, h, m) -> {
             anchorKey = city.key();
             setLocal(city, cur.toLocalDate(), LocalTime.of(h, m));
+            if (then != null) then.run();
         }, cur.getHour(), cur.getMinute(), h24);
-        d.setTitle(getString(R.string.time_in, city.name));
+        d.setTitle(getString(R.string.time_in, store.label(city)));
         d.show();
     }
 
@@ -534,9 +617,9 @@ public final class MainActivity extends Activity {
         customMs = r.time.toInstant().toEpochMilli();
         String asked = TimeMath.time(ZonedDateTime.of(date, time, ZoneId.of("UTC")), h24);
         if (r.kind == TimeMath.Resolved.Kind.SHIFTED_BY_GAP) {
-            Toast.makeText(this, getString(R.string.dst_gap, asked, city.name, TimeMath.time(r.time, h24)), Toast.LENGTH_LONG).show();
+            Toast.makeText(this, getString(R.string.dst_gap, asked, store.label(city), TimeMath.time(r.time, h24)), Toast.LENGTH_LONG).show();
         } else if (r.kind == TimeMath.Resolved.Kind.AMBIGUOUS_FIRST) {
-            Toast.makeText(this, getString(R.string.dst_twice, asked, city.name), Toast.LENGTH_LONG).show();
+            Toast.makeText(this, getString(R.string.dst_twice, asked, store.label(city)), Toast.LENGTH_LONG).show();
         }
         refresh();
         ruler.setTime(customMs);
@@ -559,12 +642,119 @@ public final class MainActivity extends Activity {
 
     private void share() {
         if (cities.isEmpty()) return;
-        String text = TimeMath.shareText(cities, anchor(), shownInstant(), h24);
+        String text = TimeMath.shareText(cities, anchor(), shownInstant(), h24, store::label);
         Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text);
         try {
             startActivity(Intent.createChooser(send, getString(R.string.share)));
         } catch (Exception e) {
             Toast.makeText(this, R.string.share_failed, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    // ------------------------------------------------------------------ reminders
+
+    /** Reminder at the moment shown (asks for a time first when the screen follows the clock). */
+    private void addReminder() {
+        City city = anchor();
+        if (city == null) return;
+        if (customMs < 0) {
+            pickTime(city, this::showReminderDialog);
+            return;
+        }
+        showReminderDialog();
+    }
+
+    private void showReminderDialog() {
+        final City city = anchor();
+        if (city == null) return;
+        final long at = shownInstant().toEpochMilli();
+        if (at <= System.currentTimeMillis()) {
+            Toast.makeText(this, R.string.reminder_past, Toast.LENGTH_LONG).show();
+            return;
+        }
+        final String place = store.label(city);
+        ZonedDateTime there = Instant.ofEpochMilli(at).atZone(ZoneId.of(city.zoneId));
+        ZonedDateTime here = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault());
+
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(ui.dp(24), ui.dp(4), ui.dp(24), 0);
+        TextView when = ui.text(15, ui.text, Ui.REGULAR);
+        String line2 = getString(R.string.reminder_here, TimeMath.time(here, h24))
+                + (here.toLocalDate().equals(there.toLocalDate()) ? "" : ", " + TimeMath.day(here));
+        when.setText(getString(R.string.reminder_when, TimeMath.time(there, h24), place) + ", " + TimeMath.day(there) + "\n" + line2);
+        when.setLineSpacing(0, 1.2f);
+        box.addView(when);
+        final EditText title = new EditText(this);
+        title.setSingleLine(true);
+        title.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        title.setHint(R.string.reminder_title_hint);
+        title.setTextColor(ui.text);
+        title.setHintTextColor(ui.sub);
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        tlp.topMargin = ui.dp(8);
+        box.addView(title, tlp);
+
+        LinearLayout leadRow = new LinearLayout(this);
+        leadRow.setGravity(Gravity.CENTER_VERTICAL);
+        leadRow.setPadding(0, ui.dp(8), 0, ui.dp(4));
+        TextView leadLabel = ui.line(15, ui.text, Ui.REGULAR);
+        leadLabel.setText(R.string.notify_me);
+        leadRow.addView(leadLabel, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        final int[] lead = {0};
+        final TextView leadBtn = ui.pill(getString(LEAD_NAMES[0]), false);
+        leadBtn.setOnClickListener(v -> {
+            PopupMenu m = new PopupMenu(popupContext(), leadBtn);
+            for (int i = 0; i < LEADS.length; i++) m.getMenu().add(0, i, i, LEAD_NAMES[i]);
+            m.setOnMenuItemClickListener(item -> {
+                lead[0] = item.getItemId();
+                leadBtn.setText(LEAD_NAMES[lead[0]]);
+                return true;
+            });
+            m.show();
+        });
+        leadRow.addView(leadBtn);
+        box.addView(leadRow);
+        final CheckBox calendar = new CheckBox(this);
+        calendar.setText(R.string.add_to_calendar);
+        calendar.setTextColor(ui.text);
+        calendar.setButtonTintList(android.content.res.ColorStateList.valueOf(ui.accent));
+        box.addView(calendar);
+
+        new android.app.AlertDialog.Builder(this, ui.dialogTheme())
+                .setTitle(R.string.add_reminder)
+                .setView(box)
+                .setPositiveButton(R.string.save, (d, w) -> {
+                    if (at <= System.currentTimeMillis()) {
+                        Toast.makeText(this, R.string.reminder_past, Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                    String t = title.getText().toString().trim();
+                    Reminder r = new Reminder(System.currentTimeMillis(), t, at, LEADS[lead[0]], city.key(),
+                            store.hasLabel(city) ? place : "");
+                    Reminders.add(this, r);
+                    if (calendar.isChecked()) addToCalendar(t.isEmpty() ? getString(R.string.reminder) : t, at, city);
+                    if (Build.VERSION.SDK_INT >= 33 && !store.askedNotificationPermission()) Notifier.askOnce(this, store);
+                    else if (!Notifier.allowed(this)) Dialogs.notificationsOff(this, ui);
+                    Toast.makeText(this, R.string.reminder_set, Toast.LENGTH_SHORT).show();
+                })
+                .setNegativeButton(R.string.cancel, null)
+                .show();
+    }
+
+    private void addToCalendar(String title, long at, City city) {
+        Intent i = new Intent(Intent.ACTION_INSERT)
+                .setData(CalendarContract.Events.CONTENT_URI)
+                .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, at)
+                .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, at + 30 * 60_000L)
+                .putExtra(CalendarContract.Events.TITLE, title)
+                .putExtra(CalendarContract.Events.EVENT_TIMEZONE, city.zoneId)
+                .putExtra(CalendarContract.Events.DESCRIPTION, Reminders.describe(this,
+                        new Reminder(0, title, at, 0, city.key(), store.hasLabel(city) ? store.label(city) : "")));
+        try {
+            startActivity(i);
+        } catch (RuntimeException e) {
+            Toast.makeText(this, R.string.no_calendar, Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -576,11 +766,25 @@ public final class MainActivity extends Activity {
 
     private void showMainMenu(View anchorView) {
         PopupMenu m = new PopupMenu(popupContext(), anchorView);
-        if (!cities.isEmpty()) m.getMenu().add(0, 1, 0, R.string.edit_list);
-        m.getMenu().add(0, 2, 1, R.string.settings);
+        if (cities.size() > 1) m.getMenu().add(0, 3, 0, R.string.planner);
+        m.getMenu().add(0, 4, 1, R.string.reminders);
+        if (!cities.isEmpty()) m.getMenu().add(0, 1, 2, R.string.edit_list);
+        m.getMenu().add(0, 2, 3, R.string.settings);
         m.setOnMenuItemClickListener(item -> {
-            if (item.getItemId() == 1) setEditMode(true);
-            else startActivity(new Intent(this, SettingsActivity.class));
+            switch (item.getItemId()) {
+                case 1:
+                    setEditMode(true);
+                    break;
+                case 3:
+                    startActivityForResult(new Intent(this, PlannerActivity.class)
+                            .putExtra(PlannerActivity.EXTRA_TIME, customMs), REQ_PLANNER);
+                    break;
+                case 4:
+                    startActivity(new Intent(this, RemindersActivity.class));
+                    break;
+                default:
+                    startActivity(new Intent(this, SettingsActivity.class));
+            }
             return true;
         });
         m.show();
@@ -592,9 +796,11 @@ public final class MainActivity extends Activity {
         if (!row.city.equals(home)) m.getMenu().add(0, 1, 0, R.string.set_home);
         if (idx > 0) m.getMenu().add(0, 4, 1, R.string.move_up);
         if (idx >= 0 && idx < cities.size() - 1) m.getMenu().add(0, 5, 2, R.string.move_down);
-        m.getMenu().add(0, 2, 3, R.string.edit_list);
         if (weatherOn && row.place != null) m.getMenu().add(0, 6, 3, R.string.weather_forecast);
-        m.getMenu().add(0, 3, 4, R.string.remove);
+        m.getMenu().add(0, 7, 4, R.string.rename);
+        m.getMenu().add(0, 8, 5, R.string.working_hours);
+        m.getMenu().add(0, 2, 6, R.string.edit_list);
+        m.getMenu().add(0, 3, 7, R.string.remove);
         m.setOnMenuItemClickListener(item -> {
             switch (item.getItemId()) {
                 case 1:
@@ -611,6 +817,19 @@ public final class MainActivity extends Activity {
                     break;
                 case 6:
                     openWeather(row.city);
+                    break;
+                case 7:
+                    Dialogs.rename(this, ui, store, row.city, () -> {
+                        rebuildRows();
+                        WidgetProvider.updateAll(this);
+                        CityClockProvider.updateAll(this);
+                    });
+                    break;
+                case 8:
+                    Dialogs.workHours(this, ui, store, row.city, h24, () -> {
+                        row.noteDate = null;
+                        refresh();
+                    });
                     break;
                 default:
                     removeCity(row.city);
@@ -645,6 +864,7 @@ public final class MainActivity extends Activity {
         if (c.key().equals(anchorKey)) anchorKey = null;
         rebuildRows();
         WidgetProvider.updateAll(this);
+        CityClockProvider.updateAll(this);
     }
 
     private void move(City c, int delta) {

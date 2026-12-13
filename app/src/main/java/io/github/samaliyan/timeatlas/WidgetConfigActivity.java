@@ -188,7 +188,7 @@ public final class WidgetConfigActivity extends Activity {
         LinearLayout texts = new LinearLayout(this);
         texts.setOrientation(LinearLayout.VERTICAL);
         TextView n = ui.line(16, ui.text, Ui.REGULAR);
-        n.setText(city.name);
+        n.setText(store.label(city));
         TextView s = ui.line(13, ui.sub, Ui.REGULAR);
         s.setText(city.countryName());
         texts.addView(n);
@@ -198,7 +198,7 @@ public final class WidgetConfigActivity extends Activity {
         cb.setChecked(chosen.contains(city.key()));
         int[][] states = {{android.R.attr.state_checked}, {}};
         cb.setButtonTintList(new ColorStateList(states, new int[]{ui.accent, ui.sub}));
-        cb.setContentDescription(city.name);
+        cb.setContentDescription(store.label(city));
         cb.setOnClickListener(v -> toggle(city, cb));
         boxes.add(cb);
         row.addView(cb);

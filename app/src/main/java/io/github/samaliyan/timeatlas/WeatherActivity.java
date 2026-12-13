@@ -17,6 +17,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
@@ -66,7 +67,7 @@ public final class WeatherActivity extends Activity implements WeatherRepo.Liste
         back.setOnClickListener(v -> finish());
         bar.addView(back, new LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)));
         TextView title = ui.line(22, ui.text, Ui.MEDIUM);
-        title.setText(city.name);
+        title.setText(store.label(city));
         title.setPadding(ui.dp(4), 0, 0, 0);
         bar.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         refreshBtn = ui.iconButton(Icons.Kind.REFRESH, ui.text, getString(R.string.weather_refresh));
@@ -119,13 +120,17 @@ public final class WeatherActivity extends Activity implements WeatherRepo.Liste
             t.setPadding(ui.dp(16), ui.dp(48), ui.dp(16), ui.dp(16));
             t.setText(busy ? R.string.weather_loading : place == null ? R.string.weather_no_location : R.string.weather_unavailable);
             content.addView(t);
-            if (place != null) addSources(place, null, at);
+            if (place != null) {
+                addSun(place, at);
+                addSources(place, null, at);
+            }
             addFooter();
             return;
         }
 
         Weather.Hour h = f.at(at);
         addHero(f, h, at, now);
+        addSun(place, at);
         addHours(f, chosenMs >= 0 ? at : now);
         addDays(f, now);
         addSources(place, h, at);
@@ -181,6 +186,60 @@ public final class WeatherActivity extends Activity implements WeatherRepo.Liste
         card.addView(facts);
         card.addView(agreementLine(h.agreement, h.sources, h.spread), topMargin(10));
         content.addView(card, cardParams(8));
+    }
+
+    /** Sunrise, sunset and day length on the shown date (computed from the sun's position, no network). */
+    private void addSun(WeatherRepo.Place place, long at) {
+        LocalDate date = Instant.ofEpochMilli(at).atZone(zone).toLocalDate();
+        long[] sun = Planner.sunTimes(place.lat, place.lon, date, zone);
+        LinearLayout card = card();
+        if (sun[2] != 0) {
+            TextView t = ui.text(15, ui.text, Ui.REGULAR);
+            t.setText(sun[2] > 0 ? R.string.polar_day : R.string.polar_night);
+            card.addView(t);
+            content.addView(card, cardParams(8));
+            return;
+        }
+        LinearLayout row = new LinearLayout(this);
+        row.setBaselineAligned(false);
+        String rise = sun[0] >= 0 ? TimeMath.time(Instant.ofEpochMilli(sun[0]).atZone(zone), h24) : "–";
+        String set = sun[1] >= 0 ? TimeMath.time(Instant.ofEpochMilli(sun[1]).atZone(zone), h24) : "–";
+        String len = "–";
+        if (sun[0] >= 0 && sun[1] >= 0) {
+            long min = Math.floorMod((sun[1] - sun[0]) / 60_000L, 24 * 60L);
+            len = getString(R.string.daylight_value, (int) (min / 60), (int) (min % 60));
+        }
+        row.addView(sunColumn(Icons.Kind.SUNRISE, R.string.sunrise, rise), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        row.addView(sunColumn(Icons.Kind.SUNSET, R.string.sunset, set), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        row.addView(sunColumn(null, R.string.daylight, len), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        card.addView(row);
+        content.addView(card, cardParams(8));
+    }
+
+    private View sunColumn(Icons.Kind icon, int label, String value) {
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setGravity(Gravity.CENTER_HORIZONTAL);
+        LinearLayout top = new LinearLayout(this);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        if (icon != null) {
+            ImageView iv = new ImageView(this);
+            iv.setImageDrawable(Icons.of(icon, ui.sun));
+            iv.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(ui.dp(18), ui.dp(18));
+            ilp.rightMargin = ui.dp(5);
+            top.addView(iv, ilp);
+        }
+        TextView l = ui.line(13, ui.sub, Ui.REGULAR);
+        l.setText(label);
+        top.addView(l);
+        col.addView(top);
+        TextView v = ui.line(18, ui.text, Ui.REGULAR);
+        Ui.tabular(v);
+        v.setText(value);
+        col.addView(v, topMargin(4));
+        col.setContentDescription(getString(label) + " " + value);
+        return col;
     }
 
     /** Green / amber / red dot with a plain sentence on how well the sources agree. */

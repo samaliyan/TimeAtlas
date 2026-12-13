@@ -12,6 +12,7 @@ public final class WidgetProvider extends AppWidgetProvider {
     @Override public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
         for (int id : ids) update(c, m, id);
         WeatherJob.sync(c);
+        Reminders.scheduleNewDay(c);
     }
 
     @Override public void onEnabled(Context c) {
@@ -37,6 +38,7 @@ public final class WidgetProvider extends AppWidgetProvider {
         if (m == null) return;
         int[] ids = m.getAppWidgetIds(new ComponentName(c, WidgetProvider.class));
         for (int id : ids) update(c, m, id);
+        Reminders.scheduleNewDay(c);
     }
 
     private static void update(Context c, AppWidgetManager m, int id) {

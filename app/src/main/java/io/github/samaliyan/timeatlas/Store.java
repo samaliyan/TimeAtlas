@@ -172,6 +172,110 @@ final class Store {
         p.edit().putBoolean(K_W_WX, v).apply();
     }
 
+    // ------------------------------------------------------------------ names, work weeks, calendars
+
+    static final int JALALI_OFF = 0, JALALI_IRAN = 1, JALALI_ALL = 2;
+
+    /** The name shown for a city: the user's own label, or the city's name. */
+    String label(City c) {
+        String l = p.getString("label|" + c.key(), null);
+        return l == null || l.trim().isEmpty() ? c.name : l.trim();
+    }
+
+    boolean hasLabel(City c) {
+        return p.contains("label|" + c.key());
+    }
+
+    void setLabel(City c, String label) {
+        if (label == null || label.trim().isEmpty() || label.trim().equals(c.name)) p.edit().remove("label|" + c.key()).apply();
+        else p.edit().putString("label|" + c.key(), label.trim()).apply();
+    }
+
+    Planner.WorkWeek workWeek(City c) {
+        Planner.WorkWeek def = Planner.defaultWorkWeek(c.countryCode);
+        return Planner.WorkWeek.decode(p.getString("work|" + c.key(), null), def);
+    }
+
+    void setWorkWeek(City c, Planner.WorkWeek w) {
+        if (w == null) p.edit().remove("work|" + c.key()).apply();
+        else p.edit().putString("work|" + c.key(), w.encode()).apply();
+    }
+
+    int jalali() {
+        return p.getInt("jalali", JALALI_IRAN);
+    }
+
+    void setJalali(int v) {
+        p.edit().putInt("jalali", v).apply();
+    }
+
+    boolean showJalali(City c) {
+        int j = jalali();
+        return j == JALALI_ALL || (j == JALALI_IRAN && "IR".equals(c.countryCode));
+    }
+
+    // ------------------------------------------------------------------ alerts and reminders
+
+    boolean dstAlerts() {
+        return p.getBoolean("alertDst", true);
+    }
+
+    void setDstAlerts(boolean v) {
+        p.edit().putBoolean("alertDst", v).apply();
+    }
+
+    boolean weatherAlerts() {
+        return p.getBoolean("alertWeather", true);
+    }
+
+    void setWeatherAlerts(boolean v) {
+        p.edit().putBoolean("alertWeather", v).apply();
+    }
+
+    /** True the first time a given alert key is seen (so each alert is shown only once). */
+    synchronized boolean markNotified(String key) {
+        java.util.Set<String> seen = new java.util.HashSet<>(p.getStringSet("notified", java.util.Collections.emptySet()));
+        if (!seen.add(key)) return false;
+        if (seen.size() > 300) seen.clear();           // keeps the set small; old keys are in the past anyway
+        seen.add(key);
+        p.edit().putStringSet("notified", seen).apply();
+        return true;
+    }
+
+    boolean askedNotificationPermission() {
+        return p.getBoolean("askedNotif", false);
+    }
+
+    void setAskedNotificationPermission() {
+        p.edit().putBoolean("askedNotif", true).apply();
+    }
+
+    synchronized List<Reminder> reminders() {
+        return Reminder.decode(p.getString("reminders", ""));
+    }
+
+    synchronized void setReminders(List<Reminder> list) {
+        p.edit().putString("reminders", Reminder.encode(list)).apply();
+    }
+
+    // ------------------------------------------------------------------ single-city widget
+
+    String cityWidgetCity(int widgetId) {
+        return p.getString("cw|" + widgetId, null);
+    }
+
+    int cityWidgetStyle(int widgetId) {
+        return p.getInt("cws|" + widgetId, WSTYLE_AUTO);
+    }
+
+    void setCityWidget(int widgetId, String cityKey, int style) {
+        p.edit().putString("cw|" + widgetId, cityKey).putInt("cws|" + widgetId, style).apply();
+    }
+
+    void removeCityWidget(int widgetId) {
+        p.edit().remove("cw|" + widgetId).remove("cws|" + widgetId).apply();
+    }
+
     // ------------------------------------------------------------------ updates
 
     boolean autoUpdate() {

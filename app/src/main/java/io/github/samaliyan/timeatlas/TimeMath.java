@@ -11,6 +11,7 @@ import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Function;
 
 /**
  * All time-zone arithmetic of the app. Pure java.time, no Android, fully unit-tested.
@@ -159,26 +160,31 @@ public final class TimeMath {
      * The date of the first line is the anchor city's date; other cities show their date when it differs.
      */
     public static String shareText(List<City> cities, City anchor, Instant at, boolean h24) {
+        return shareText(cities, anchor, at, h24, c -> c.name);
+    }
+
+    /** Same, with the names the user gave the cities. */
+    public static String shareText(List<City> cities, City anchor, Instant at, boolean h24, Function<City, String> names) {
         StringBuilder sb = new StringBuilder();
         City first = anchor != null ? anchor : (cities.isEmpty() ? null : cities.get(0));
         if (first == null) return "";
         ZonedDateTime a = at.atZone(ZoneId.of(first.zoneId));
         sb.append(dayWithYear(a)).append('\n');
         int width = 0;
-        for (City c : cities) width = Math.max(width, c.name.length());
-        if (anchor != null && !cities.contains(anchor)) width = Math.max(width, anchor.name.length());
-        appendLine(sb, first, at, a.toLocalDate(), width, h24);
+        for (City c : cities) width = Math.max(width, names.apply(c).length());
+        if (anchor != null && !cities.contains(anchor)) width = Math.max(width, names.apply(anchor).length());
+        appendLine(sb, first, names.apply(first), at, a.toLocalDate(), width, h24);
         for (City c : cities) {
             if (c.equals(first)) continue;
-            appendLine(sb, c, at, a.toLocalDate(), width, h24);
+            appendLine(sb, c, names.apply(c), at, a.toLocalDate(), width, h24);
         }
         return sb.toString().trim();
     }
 
-    private static void appendLine(StringBuilder sb, City c, Instant at, LocalDate anchorDate, int width, boolean h24) {
+    private static void appendLine(StringBuilder sb, City c, String name, Instant at, LocalDate anchorDate, int width, boolean h24) {
         ZonedDateTime z = at.atZone(ZoneId.of(c.zoneId));
-        sb.append(c.name);
-        for (int i = c.name.length(); i < width + 2; i++) sb.append(' ');
+        sb.append(name);
+        for (int i = name.length(); i < width + 2; i++) sb.append(' ');
         sb.append(time(z, h24));
         if (!z.toLocalDate().equals(anchorDate)) sb.append(" (").append(day(z)).append(')');
         sb.append('\n');

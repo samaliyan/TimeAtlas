@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Single-city widget (digital; Android 12+ uses layout-v31 with an analog clock). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_bg"
+    android:gravity="center"
+    android:orientation="vertical"
+    android:padding="10dp">
+
+    <TextView
+        android:id="@+id/city_name"
+        style="@style/WidgetName"
+        android:layout_width="match_parent"
+        android:gravity="center"
+        android:textSize="14sp" />
+
+    <TextClock
+        android:id="@+id/city_time"
+        style="@style/WidgetTimeGrid"
+        android:layout_height="44dp"
+        android:autoSizeMaxTextSize="40sp" />
+
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_horizontal"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        tools:ignore="UseCompoundDrawables">
+
+        <TextClock
+            android:id="@+id/city_day"
+            style="@style/WidgetDay"
+            android:layout_marginTop="0dp" />
+
+        <TextView
+            android:id="@+id/city_jalali"
+            style="@style/WidgetDay"
+            android:layout_marginStart="4dp"
+            android:layout_marginTop="0dp"
+            android:visibility="gone" />
+
+        <ImageView
+            android:id="@+id/city_wx"
+            android:layout_width="14dp"
+            android:layout_height="14dp"
+            android:layout_marginStart="8dp"
+            android:importantForAccessibility="no"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/city_temp"
+            style="@style/WidgetTemp"
+            android:layout_marginEnd="0dp"
+            android:textSize="12sp"
+            android:visibility="gone" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/city_empty"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:text="@string/widget_empty"
+        android:textColor="@color/widget_text"
+        android:textSize="13sp"
+        android:visibility="gone" />
+</LinearLayout>

@@ -15,7 +15,7 @@ import android.graphics.drawable.Drawable;
 final class Icons {
     private Icons() { }
 
-    enum Kind { PLUS, MORE, BACK, SHARE, DRAG, REMOVE, HOME, SUN, MOON, CHECK, CLOSE, SEARCH, CHEVRON_DOWN, REFRESH }
+    enum Kind { PLUS, MORE, BACK, SHARE, DRAG, REMOVE, HOME, SUN, MOON, CHECK, CLOSE, SEARCH, CHEVRON_DOWN, REFRESH, CHEVRON_LEFT, CHEVRON_RIGHT, BELL, DELETE, SUNRISE, SUNSET, EDIT }
 
     static Drawable of(Kind kind, int color) {
         return new IconDrawable(kind, color);
@@ -139,6 +139,68 @@ final class Icons {
                     path.lineTo(12, 15);
                     path.lineTo(17, 10);
                     c.drawPath(path, stroke);
+                    break;
+                case CHEVRON_LEFT:
+                    path.moveTo(14.5f, 6);
+                    path.lineTo(8.5f, 12);
+                    path.lineTo(14.5f, 18);
+                    c.drawPath(path, stroke);
+                    break;
+                case CHEVRON_RIGHT:
+                    path.moveTo(9.5f, 6);
+                    path.lineTo(15.5f, 12);
+                    path.lineTo(9.5f, 18);
+                    c.drawPath(path, stroke);
+                    break;
+                case BELL:
+                    path.moveTo(6, 16.5f);
+                    path.lineTo(6, 11);
+                    path.cubicTo(6, 7.2f, 8.6f, 4.5f, 12, 4.5f);
+                    path.cubicTo(15.4f, 4.5f, 18, 7.2f, 18, 11);
+                    path.lineTo(18, 16.5f);
+                    path.lineTo(19.5f, 18);
+                    path.lineTo(4.5f, 18);
+                    path.close();
+                    c.drawPath(path, stroke);
+                    line(c, 10.2f, 21, 13.8f, 21);
+                    break;
+                case DELETE:
+                    line(c, 4.5f, 6.5f, 19.5f, 6.5f);
+                    path.moveTo(9.5f, 6.5f);
+                    path.lineTo(9.5f, 4);
+                    path.lineTo(14.5f, 4);
+                    path.lineTo(14.5f, 6.5f);
+                    path.moveTo(6.5f, 6.5f);
+                    path.lineTo(7.5f, 20);
+                    path.lineTo(16.5f, 20);
+                    path.lineTo(17.5f, 6.5f);
+                    c.drawPath(path, stroke);
+                    line(c, 10.5f, 10, 10.5f, 16.5f);
+                    line(c, 13.5f, 10, 13.5f, 16.5f);
+                    break;
+                case SUNRISE:
+                case SUNSET:
+                    r.set(7, 12, 17, 22);
+                    c.drawArc(r, 180, 180, false, stroke);
+                    line(c, 3, 17, 21, 17);
+                    line(c, 12, 3, 12, 8.5f);
+                    boolean up = kind == Kind.SUNRISE;
+                    path.moveTo(9.5f, up ? 5.5f : 6);
+                    path.lineTo(12, up ? 3 : 8.5f);
+                    path.lineTo(14.5f, up ? 5.5f : 6);
+                    c.drawPath(path, stroke);
+                    line(c, 4.5f, 11, 6, 12.5f);
+                    line(c, 19.5f, 11, 18, 12.5f);
+                    break;
+                case EDIT:
+                    path.moveTo(4.5f, 19.5f);
+                    path.lineTo(5.2f, 15.6f);
+                    path.lineTo(15.6f, 5.2f);
+                    path.lineTo(18.8f, 8.4f);
+                    path.lineTo(8.4f, 18.8f);
+                    path.close();
+                    c.drawPath(path, stroke);
+                    line(c, 13.4f, 7.4f, 16.6f, 10.6f);
                     break;
             }
             c.restore();

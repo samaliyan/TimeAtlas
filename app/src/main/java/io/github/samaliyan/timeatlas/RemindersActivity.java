@@ -1,0 +1,106 @@
+package io.github.samaliyan.timeatlas;
+
+import android.app.Activity;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.ImageButton;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.util.List;
+
+/** Upcoming reminders, soonest first, each with a delete button. */
+public final class RemindersActivity extends Activity {
+    private Ui ui;
+    private Store store;
+    private LinearLayout list;
+
+    @Override protected void onCreate(Bundle saved) {
+        super.onCreate(saved);
+        ui = Ui.of(this);
+        ui.applyWindow(this);
+        store = new Store(this);
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(ui.bg);
+        LinearLayout bar = new LinearLayout(this);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setPadding(ui.dp(4), ui.dp(8), ui.dp(16), ui.dp(4));
+        ImageButton back = ui.iconButton(Icons.Kind.BACK, ui.text, getString(R.string.back));
+        back.setOnClickListener(v -> finish());
+        bar.addView(back, new LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)));
+        TextView title = ui.line(22, ui.text, Ui.MEDIUM);
+        title.setText(R.string.reminders);
+        title.setPadding(ui.dp(4), 0, 0, 0);
+        bar.addView(title);
+        root.addView(bar);
+
+        ScrollView sv = new ScrollView(this);
+        list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        list.setPadding(ui.dp(16), ui.dp(4), ui.dp(16), ui.dp(24));
+        sv.addView(list);
+        root.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        setContentView(root);
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        fill();
+        if (!store.reminders().isEmpty() && !Notifier.allowed(this)) Dialogs.notificationsOff(this, ui);
+    }
+
+    private void fill() {
+        list.removeAllViews();
+        List<Reminder> all = store.reminders();
+        long now = System.currentTimeMillis();
+        all.removeIf(r -> r.atMillis < now - 60_000L);
+        if (all.isEmpty()) {
+            TextView t = ui.text(18, ui.text, Ui.MEDIUM);
+            t.setText(R.string.no_reminders);
+            t.setGravity(Gravity.CENTER);
+            t.setPadding(0, ui.dp(64), 0, ui.dp(6));
+            list.addView(t, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            TextView h = ui.text(14, ui.sub, Ui.REGULAR);
+            h.setText(R.string.no_reminders_hint);
+            h.setGravity(Gravity.CENTER);
+            list.addView(h, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            return;
+        }
+        for (Reminder r : all) {
+            LinearLayout row = new LinearLayout(this);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setBackground(ui.round(ui.surface, 20));
+            row.setPadding(ui.dp(18), ui.dp(12), ui.dp(6), ui.dp(12));
+            LinearLayout text = new LinearLayout(this);
+            text.setOrientation(LinearLayout.VERTICAL);
+            TextView name = ui.line(16, ui.text, Ui.MEDIUM);
+            name.setText(r.title.isEmpty() ? getString(R.string.reminder) : r.title);
+            TextView when = ui.text(13, ui.sub, Ui.REGULAR);
+            ZonedDateTime here = Instant.ofEpochMilli(r.atMillis).atZone(ZoneId.systemDefault());
+            when.setText(TimeMath.day(here) + "\n" + Reminders.describe(this, r));
+            when.setLineSpacing(0, 1.15f);
+            text.addView(name);
+            LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            wlp.topMargin = ui.dp(4);
+            text.addView(when, wlp);
+            row.addView(text, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            ImageButton del = ui.iconButton(Icons.Kind.DELETE, ui.sub, getString(R.string.delete_reminder, name.getText()));
+            del.setOnClickListener(v -> {
+                Reminders.remove(this, r.id);
+                fill();
+            });
+            row.addView(del, new LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.topMargin = ui.dp(10);
+            list.addView(row, lp);
+        }
+    }
+}

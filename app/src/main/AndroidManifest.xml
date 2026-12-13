@@ -7,6 +7,13 @@
     <!-- Keeps the hourly widget weather refresh scheduled after the phone restarts. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Reminders and alerts (clock changes, severe weather). Asked once on Android 13+. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Reminders go off on the minute: Android 12 needs SCHEDULE_EXACT_ALARM, 13+ uses USE_EXACT_ALARM. -->
+    <uses-permission
+        android:name="android.permission.SCHEDULE_EXACT_ALARM"
+        android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
 
     <!-- The interface is English, so it stays left-to-right even when the phone uses a right-to-left language. -->
     <application
@@ -42,6 +49,25 @@
             android:name=".WeatherActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".PlannerActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".RemindersActivity"
+            android:exported="false" />
+
+        <!-- Exported only for the system's boot and app-update broadcasts; reminder alarms name this
+             component directly, so no other app can trigger them. -->
+        <receiver
+            android:name=".Reminders"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
         <service
             android:name=".WeatherJob"
             android:exported="false"
@@ -68,6 +94,28 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_info" />
+        </receiver>
+
+        <activity
+            android:name=".CityClockConfigActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:taskAffinity="">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
+        <receiver
+            android:name=".CityClockProvider"
+            android:exported="true"
+            android:label="@string/city_widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_city_info" />
         </receiver>
     </application>
 </manifest>
