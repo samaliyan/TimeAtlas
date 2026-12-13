@@ -213,19 +213,23 @@ public final class PlannerActivity extends Activity {
     }
 
     private void moveDay(int d) {
-        long offset = selected >= 0 ? selected - dayStart() : -1;
-        date = date.plusDays(d);
-        if (offset >= 0) selected = Planner.quarter(Math.min(dayStart() + offset, dayEnd() - 1));
-        update();
+        goTo(date.plusDays(d));
     }
 
     private void pickDate() {
-        new DatePickerDialog(this, ui.pickerTheme(), (v, y, m, d) -> {
-            long offset = selected >= 0 ? selected - dayStart() : -1;
-            date = LocalDate.of(y, m + 1, d);
-            if (offset >= 0) selected = Planner.quarter(Math.min(dayStart() + offset, dayEnd() - 1));
-            update();
-        }, date.getYear(), date.getMonthValue() - 1, date.getDayOfMonth()).show();
+        new DatePickerDialog(this, ui.pickerTheme(), (v, y, m, d) -> goTo(LocalDate.of(y, m + 1, d)),
+                date.getYear(), date.getMonthValue() - 1, date.getDayOfMonth()).show();
+    }
+
+    /** Another day, keeping the chosen clock time (also across a daylight-saving change). */
+    private void goTo(LocalDate newDate) {
+        java.time.LocalTime keep = selected >= 0 ? Instant.ofEpochMilli(selected).atZone(homeZone).toLocalTime() : null;
+        date = newDate;
+        if (keep != null) {
+            long t = TimeMath.resolveLocal(date, keep, homeZone).time.toInstant().toEpochMilli();
+            selected = Planner.quarter(Math.max(dayStart(), Math.min(t, dayEnd() - 1)));
+        }
+        update();
     }
 
     private long dayStart() {

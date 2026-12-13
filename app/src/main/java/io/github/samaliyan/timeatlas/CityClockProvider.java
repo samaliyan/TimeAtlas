@@ -79,9 +79,14 @@ public final class CityClockProvider extends AppWidgetProvider {
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_city);
         City city = cityFor(c, widgetId);
         boolean analog = Build.VERSION.SDK_INT >= 31;
+        // Every visibility is set on every update: launchers may apply an update on top of the old views.
         int[] ids = {R.id.city_name, R.id.city_time, R.id.city_day};
         for (int id : ids) v.setViewVisibility(id, city != null ? View.VISIBLE : View.GONE);
         v.setViewVisibility(R.id.city_empty, city != null ? View.GONE : View.VISIBLE);
+        if (analog) v.setViewVisibility(R.id.city_analog, city != null ? View.VISIBLE : View.GONE);
+        if (city == null) {
+            for (int id : new int[]{R.id.city_jalali, R.id.city_wx, R.id.city_temp}) v.setViewVisibility(id, View.GONE);
+        }
         if (city != null) {
             v.setTextViewText(R.id.city_name, s.label(city));
             int fmt = s.timeFormat();
@@ -106,8 +111,6 @@ public final class CityClockProvider extends AppWidgetProvider {
                 v.setTextViewText(R.id.city_temp, Weather.temp(h.temp, s.imperial()));
                 v.setContentDescription(R.id.city_temp, h.label() + " " + Weather.temp(h.temp, s.imperial()));
             }
-        } else if (analog) {
-            v.setViewVisibility(R.id.city_analog, View.GONE);
         }
         applyStyle(v, s.cityWidgetStyle(widgetId), analog);
         Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
@@ -122,7 +125,10 @@ public final class CityClockProvider extends AppWidgetProvider {
             case Store.WSTYLE_LIGHT: bg = R.drawable.widget_bg_light; text = 0xFF12161C; sub = 0xFF5F6874; break;
             case Store.WSTYLE_DARK: bg = R.drawable.widget_bg_dark; text = 0xFFF1F3F6; sub = 0xFFA3ABB7; break;
             case Store.WSTYLE_TRANSLUCENT: bg = R.drawable.widget_bg_translucent; text = 0xFFFFFFFF; sub = 0xE6FFFFFF; break;
-            default: return;                 // "Auto": colours from resources follow the phone's dark mode
+            default:
+                // "Auto": colours from resources follow the phone's dark mode (the widget is rebuilt on a style change)
+                v.setInt(android.R.id.background, "setBackgroundResource", R.drawable.widget_bg);
+                return;
         }
         v.setInt(android.R.id.background, "setBackgroundResource", bg);
         for (int id : new int[]{R.id.city_name, R.id.city_time, R.id.city_temp, R.id.city_empty}) v.setTextColor(id, text);

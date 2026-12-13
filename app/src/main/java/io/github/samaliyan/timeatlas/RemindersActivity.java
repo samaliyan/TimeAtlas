@@ -20,12 +20,14 @@ public final class RemindersActivity extends Activity {
     private Ui ui;
     private Store store;
     private LinearLayout list;
+    private boolean warned;
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         ui = Ui.of(this);
         ui.applyWindow(this);
         store = new Store(this);
+        warned = saved != null && saved.getBoolean("warned");
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -51,10 +53,18 @@ public final class RemindersActivity extends Activity {
         setContentView(root);
     }
 
+    @Override protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        out.putBoolean("warned", warned);
+    }
+
     @Override protected void onResume() {
         super.onResume();
         fill();
-        if (!store.reminders().isEmpty() && !Notifier.allowed(this)) Dialogs.notificationsOff(this, ui);
+        if (!warned && !store.reminders().isEmpty() && !Notifier.allowed(this)) {
+            warned = true;                  // once per visit, not after every return from Settings
+            Dialogs.notificationsOff(this, ui);
+        }
     }
 
     private void fill() {
@@ -84,8 +94,9 @@ public final class RemindersActivity extends Activity {
             TextView name = ui.line(16, ui.text, Ui.MEDIUM);
             name.setText(r.title.isEmpty() ? getString(R.string.reminder) : r.title);
             TextView when = ui.text(13, ui.sub, Ui.REGULAR);
-            ZonedDateTime here = Instant.ofEpochMilli(r.atMillis).atZone(ZoneId.systemDefault());
-            when.setText(TimeMath.day(here) + "\n" + Reminders.describe(this, r));
+            City city = Zones.db(this).byKey(r.cityKey);
+            ZonedDateTime there = Instant.ofEpochMilli(r.atMillis).atZone(city != null ? ZoneId.of(city.zoneId) : ZoneId.systemDefault());
+            when.setText(TimeMath.day(there) + "\n" + Reminders.describe(this, r, true));
             when.setLineSpacing(0, 1.15f);
             text.addView(name);
             LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);

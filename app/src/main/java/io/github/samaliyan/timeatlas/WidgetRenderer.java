@@ -133,6 +133,8 @@ final class WidgetRenderer {
                 bg = R.drawable.widget_bg_translucent; text = 0xFFFFFFFF; sub = 0xE6FFFFFF;
                 break;
             default:
+                // "Auto": resource colours follow the phone's dark mode (the widget is rebuilt on a style change)
+                v.setInt(android.R.id.background, "setBackgroundResource", R.drawable.widget_bg);
                 return;
         }
         v.setInt(android.R.id.background, "setBackgroundResource", bg);

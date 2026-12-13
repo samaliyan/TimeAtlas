@@ -232,14 +232,35 @@ final class Store {
         p.edit().putBoolean("alertWeather", v).apply();
     }
 
-    /** True the first time a given alert key is seen (so each alert is shown only once). */
-    synchronized boolean markNotified(String key) {
-        java.util.Set<String> seen = new java.util.HashSet<>(p.getStringSet("notified", java.util.Collections.emptySet()));
-        if (!seen.add(key)) return false;
-        if (seen.size() > 300) seen.clear();           // keeps the set small; old keys are in the past anyway
-        seen.add(key);
-        p.edit().putStringSet("notified", seen).apply();
-        return true;
+    /**
+     * True the first time a given alert key is seen (so each alert is shown only once).
+     * Entries are "key<TAB>time sent"; entries older than 2 weeks are dropped (their alerts are over).
+     */
+    boolean markNotified(String key) {
+        synchronized (LOCK) {
+            long now = System.currentTimeMillis();
+            java.util.Set<String> keep = new java.util.HashSet<>();
+            boolean seen = false;
+            for (String e : p.getStringSet("notified", java.util.Collections.emptySet())) {
+                int tab = e.lastIndexOf('\t');
+                long at = tab > 0 ? parseLong(e.substring(tab + 1)) : 0;
+                if (now - at > 14L * 24 * 3_600_000L) continue;
+                keep.add(e);
+                if (e.substring(0, tab).equals(key)) seen = true;
+            }
+            if (seen) return false;
+            keep.add(key + "\t" + now);
+            p.edit().putStringSet("notified", keep).commit();
+            return true;
+        }
+    }
+
+    private static long parseLong(String v) {
+        try {
+            return Long.parseLong(v);
+        } catch (NumberFormatException e) {
+            return 0;
+        }
     }
 
     boolean askedNotificationPermission() {
@@ -250,12 +271,19 @@ final class Store {
         p.edit().putBoolean("askedNotif", true).apply();
     }
 
-    synchronized List<Reminder> reminders() {
-        return Reminder.decode(p.getString("reminders", ""));
+    /** Every Store instance shares this lock: read-modify-write of lists must not interleave. */
+    static final Object LOCK = new Object();
+
+    List<Reminder> reminders() {
+        synchronized (LOCK) {
+            return Reminder.decode(p.getString("reminders", ""));
+        }
     }
 
-    synchronized void setReminders(List<Reminder> list) {
-        p.edit().putString("reminders", Reminder.encode(list)).apply();
+    void setReminders(List<Reminder> list) {
+        synchronized (LOCK) {
+            p.edit().putString("reminders", Reminder.encode(list)).apply();
+        }
     }
 
     // ------------------------------------------------------------------ single-city widget
@@ -268,8 +296,12 @@ final class Store {
         return p.getInt("cws|" + widgetId, WSTYLE_AUTO);
     }
 
+    /** {@code cityKey} null = the widget follows the home city. */
     void setCityWidget(int widgetId, String cityKey, int style) {
-        p.edit().putString("cw|" + widgetId, cityKey).putInt("cws|" + widgetId, style).apply();
+        SharedPreferences.Editor e = p.edit().putInt("cws|" + widgetId, style);
+        if (cityKey == null) e.remove("cw|" + widgetId);
+        else e.putString("cw|" + widgetId, cityKey);
+        e.apply();
     }
 
     void removeCityWidget(int widgetId) {

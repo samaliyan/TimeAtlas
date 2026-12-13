@@ -87,7 +87,9 @@ public final class Planner {
         boolean inHours = w.startMin <= w.endMin ? (min >= w.startMin && min < w.endMin)
                 : (min >= w.startMin || min < w.endMin);                       // night shifts
         if (inHours) {
-            boolean dayOff = w.weekend.contains(t.getDayOfWeek()) || (holidays != null && holidays.contains(t.toLocalDate()));
+            // A night shift after midnight belongs to the day it started on.
+            LocalDate shiftDay = w.startMin > w.endMin && min < w.endMin ? t.toLocalDate().minusDays(1) : t.toLocalDate();
+            boolean dayOff = w.weekend.contains(shiftDay.getDayOfWeek()) || (holidays != null && holidays.contains(shiftDay));
             return dayOff ? State.OFF : State.WORK;
         }
         return min >= 7 * 60 && min < 22 * 60 ? State.AWAKE : State.NIGHT;

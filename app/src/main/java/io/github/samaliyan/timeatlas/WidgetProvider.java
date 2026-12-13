@@ -41,6 +41,30 @@ public final class WidgetProvider extends AppWidgetProvider {
         Reminders.scheduleNewDay(c);
     }
 
+    /**
+     * After a style change: show the loading layout first, so launchers build the widget again instead of
+     * applying the new settings on top of the old views (an "Auto" style keeps no old colours).
+     */
+    static void restyle(Context c) {
+        AppWidgetManager m = AppWidgetManager.getInstance(c);
+        if (m == null) return;
+        for (int id : m.getAppWidgetIds(new ComponentName(c, WidgetProvider.class))) {
+            try {
+                m.updateAppWidget(id, new android.widget.RemoteViews(c.getPackageName(), R.layout.widget_loading));
+            } catch (RuntimeException ignored) {
+                // the real update below still runs
+            }
+            update(c, m, id);
+        }
+    }
+
+    /** True when the id is one of this provider's widgets (a configure screen opened by another app is not). */
+    static boolean owns(Context c, int id, Class<?> provider) {
+        AppWidgetManager m = AppWidgetManager.getInstance(c);
+        android.appwidget.AppWidgetProviderInfo info = m != null ? m.getAppWidgetInfo(id) : null;
+        return info != null && info.provider != null && info.provider.equals(new ComponentName(c, provider));
+    }
+
     private static void update(Context c, AppWidgetManager m, int id) {
         try {
             m.updateAppWidget(id, WidgetRenderer.forWidget(c, m, id));

@@ -23,17 +23,21 @@ public final class Reminders extends BroadcastReceiver {
 
     static void add(Context c, Reminder r) {
         Store s = new Store(c);
-        List<Reminder> l = s.reminders();
-        l.add(r);
-        s.setReminders(l);
+        synchronized (Store.LOCK) {
+            List<Reminder> l = s.reminders();
+            l.add(r);
+            s.setReminders(l);
+        }
         schedule(c, r);
     }
 
     static void remove(Context c, long id) {
         Store s = new Store(c);
-        List<Reminder> l = s.reminders();
-        l.removeIf(r -> r.id == id);
-        s.setReminders(l);
+        synchronized (Store.LOCK) {
+            List<Reminder> l = s.reminders();
+            l.removeIf(r -> r.id == id);
+            s.setReminders(l);
+        }
         AlarmManager am = c.getSystemService(AlarmManager.class);
         if (am != null) am.cancel(pending(c, id));
     }
@@ -43,12 +47,14 @@ public final class Reminders extends BroadcastReceiver {
         Store s = new Store(c);
         long now = System.currentTimeMillis();
         List<Reminder> keep = new ArrayList<>();
-        for (Reminder r : s.reminders()) {
-            if (r.atMillis < now - 3_600_000L) continue;
-            keep.add(r);
-            schedule(c, r);
+        synchronized (Store.LOCK) {
+            for (Reminder r : s.reminders()) {
+                if (r.atMillis < now - 3_600_000L) continue;
+                keep.add(r);
+            }
+            s.setReminders(keep);
         }
-        s.setReminders(keep);
+        for (Reminder r : keep) schedule(c, r);
     }
 
     private static void schedule(Context c, Reminder r) {
@@ -58,7 +64,7 @@ public final class Reminders extends BroadcastReceiver {
         PendingIntent pi = pending(c, r.id);
         boolean exact = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms();
         if (exact) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
-        else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);   // a few minutes late at most
+        else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);   // can be late in Doze (about 10–15 min)
     }
 
     private static PendingIntent pending(Context c, long id) {
@@ -104,14 +110,15 @@ public final class Reminders extends BroadcastReceiver {
         Reminder r = null;
         for (Reminder x : s.reminders()) if (x.id == id) r = x;
         if (r == null) return;
-        Notifier.post(c, Notifier.CH_REMINDERS, (int) id, r.title.isEmpty() ? c.getString(R.string.reminder) : r.title, describe(c, r));
-        List<Reminder> l = s.reminders();
-        l.removeIf(x -> x.id == id);
-        s.setReminders(l);
+        Notifier.post(c, Notifier.CH_REMINDERS, (int) id, r.title.isEmpty() ? c.getString(R.string.reminder) : r.title, describe(c, r, false));
+        remove(c, id);
     }
 
-    /** "17:00 in Melbourne · 09:30 here" (and "in 10 min" when notified early). */
-    static String describe(Context c, Reminder r) {
+    /**
+     * "17:00 in Melbourne · 09:30 here". In the notification an early notice adds "in 10 min";
+     * in the list it adds when the notice comes ("10 min before").
+     */
+    static String describe(Context c, Reminder r, boolean forList) {
         Store s = new Store(c);
         boolean h24 = s.use24h();
         String when = "";
@@ -122,7 +129,8 @@ public final class Reminders extends BroadcastReceiver {
         }
         ZonedDateTime here = Instant.ofEpochMilli(r.atMillis).atZone(ZoneId.systemDefault());
         String local = c.getString(R.string.reminder_here, TimeMath.time(here, h24));
-        String lead = r.leadMinutes > 0 ? " · " + c.getString(R.string.reminder_lead, r.leadMinutes) : "";
+        String lead = r.leadMinutes <= 0 ? ""
+                : " · " + (forList ? c.getString(R.string.reminder_lead_list, r.leadMinutes) : c.getString(R.string.reminder_lead, r.leadMinutes));
         return (when.isEmpty() ? local : when + " · " + local) + lead;
     }
 }

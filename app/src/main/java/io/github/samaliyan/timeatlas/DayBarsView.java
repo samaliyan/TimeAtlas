@@ -119,7 +119,23 @@ final class DayBarsView extends View {
 
     void setSelected(long ms) {
         selected = ms;
+        describe();
         invalidate();
+    }
+
+    /** Screen readers hear each city's time and state at the chosen moment. */
+    private void describe() {
+        if (selected < 0 || lines.isEmpty()) {
+            setContentDescription(null);
+            return;
+        }
+        StringBuilder sb = new StringBuilder();
+        for (Line l : lines) {
+            ZonedDateTime z = Instant.ofEpochMilli(selected).atZone(l.zone);
+            sb.append(l.name).append(' ').append(TimeMath.time(z, h24)).append(", ")
+                    .append(stateName(Planner.state(l.zone, l.week, l.holidays, selected))).append(". ");
+        }
+        setContentDescription(sb.toString().trim());
     }
 
     private float rowH() {
@@ -147,7 +163,7 @@ final class DayBarsView extends View {
 
     private long msOf(float x) {
         float w = getWidth() - 2 * pad();
-        long ms = from + (long) ((x - pad()) / w * (to - from));
+        long ms = from + (long) ((x - pad()) / w * (to - from)) + Q / 2;     // nearest quarter hour
         ms = Math.max(from, Math.min(to - Q, ms));
         return Planner.quarter(ms);
     }
@@ -284,6 +300,7 @@ final class DayBarsView extends View {
         if (ms == selected) return;
         selected = ms;
         performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+        describe();
         invalidate();
         if (listener != null) listener.onTimePicked(ms);
     }

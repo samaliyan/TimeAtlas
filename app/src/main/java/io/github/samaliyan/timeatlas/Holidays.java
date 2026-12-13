@@ -27,6 +27,22 @@ public final class Holidays {
         return "https://" + V3_HOST + "/api/v3/PublicHolidays/" + year + "/" + cc;
     }
 
+    /** True when an answer is a real holiday list (a JSON array with at least one dated entry). */
+    static boolean isHolidayList(String body) {
+        if (body == null || body.trim().isEmpty()) return false;
+        try {
+            List<Object> list = Json.arr(Json.parse(body));
+            if (list == null) return false;
+            for (Object o : list) {
+                Map<String, Object> h = Json.obj(o);
+                if (h != null && Json.str(h, "date") != null) return true;
+            }
+        } catch (RuntimeException e) {
+            return false;
+        }
+        return false;
+    }
+
     /** Reads a v4 or v3 answer; {@code region} (e.g. "AU-VIC") adds that region's own holidays. */
     static List<Calendars.Holiday> parse(String body, String region) {
         List<Calendars.Holiday> out = new ArrayList<>();

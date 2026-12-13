@@ -84,7 +84,8 @@ final class HolidayRepo {
         } catch (RuntimeException e) {
             l = Collections.emptyList();
         }
-        parsed.put(k, l);
+        // A download may have replaced the text meanwhile; cache only a result of the current text.
+        if (body.equals(raw.get(c.countryCode + "|" + year))) parsed.put(k, l);
         return l;
     }
 
@@ -108,7 +109,7 @@ final class HolidayRepo {
         return b != null && !b.isEmpty();
     }
 
-    /** Downloads missing or old years (this year and next) for the cities' countries, in the background. */
+    /** Downloads missing or old years (last, this and next year) for the cities' countries, in the background. */
     void refresh(List<City> cities) {
         final Set<String> countries = new HashSet<>();
         for (City c : cities) if (!c.countryCode.isEmpty() && !"IR".equals(c.countryCode)) countries.add(c.countryCode);
@@ -117,7 +118,7 @@ final class HolidayRepo {
         worker.execute(() -> {
             boolean changed = false;
             for (String cc : countries) {
-                for (int y = year; y <= year + 1; y++) changed |= fetchIfNeeded(cc, y);
+                for (int y = year - 1; y <= year + 1; y++) changed |= fetchIfNeeded(cc, y);
             }
             if (changed) main.post(() -> {
                 for (Runnable r : new ArrayList<>(listeners)) r.run();
@@ -150,25 +151,40 @@ final class HolidayRepo {
         Long last = attempts.get(key);
         if (last != null && now - last < RETRY) return false;
         attempts.put(key, now);
-        // v3 first (it includes substitute days off); v4 when v3 fails or has nothing (v3 is being retired).
+        // v3 first (it includes substitute days off), v4 when v3 fails or has no list (v3 is being retired).
+        // "Not covered" ("") is stored only when both answered so; any failure keeps what we already have.
         String body = null;
+        int notCovered = 0;
         for (String url : new String[]{Holidays.v3Url(cc, year), Holidays.v4Url(cc, year)}) {
             try {
                 String b = get(url);
-                if (!b.isEmpty()) {
+                if (Holidays.isHolidayList(b)) {
                     body = b;
                     break;
                 }
-                body = "";                        // "not covered" unless the other version has it
+                notCovered++;
             } catch (IOException ignored) {
-                // try the other version
+                // unreachable: try the other version
             }
         }
-        if (body == null) return false;          // offline: keep what we have
+        if (body == null && notCovered == 2) body = "";
+        if (body == null) return false;                       // offline or a server problem
+        if (body.isEmpty() && f.isFile() && f.length() > 2) {
+            // Never replace a real list with "nothing" (e.g. while one API is being retired); ask again next month.
+            // (if the date cannot be changed, the in-memory retry limit above still applies)
+            if (!f.setLastModified(now)) attempts.put(key, now);
+            return false;
+        }
         if (!dir.isDirectory() && !dir.mkdirs()) return false;
-        try (OutputStream o = new FileOutputStream(f)) {
+        File tmp = new File(dir, cc + "_" + year + ".tmp");    // written whole, then renamed: never half a file
+        try (OutputStream o = new FileOutputStream(tmp)) {
             o.write(body.getBytes(StandardCharsets.UTF_8));
         } catch (IOException e) {
+            if (!tmp.delete()) tmp.deleteOnExit();
+            return false;
+        }
+        if (!tmp.renameTo(f)) {
+            if (!tmp.delete()) tmp.deleteOnExit();
             return false;
         }
         raw.put(key, body);
@@ -180,8 +196,8 @@ final class HolidayRepo {
     private static String get(String url) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         try {
-            c.setConnectTimeout(12000);
-            c.setReadTimeout(20000);
+            c.setConnectTimeout(10000);
+            c.setReadTimeout(15000);
             c.setInstanceFollowRedirects(false);
             c.setRequestProperty("User-Agent", "TimeAtlas (+https://github.com/samaliyan/TimeAtlas)");
             c.setRequestProperty("Accept", "application/json");

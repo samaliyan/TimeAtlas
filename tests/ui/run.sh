@@ -228,32 +228,47 @@ else
   log "pin widget not supported by this launcher"
 fi
 
-# 10b. City clock widget: its settings screen, then placed on the home screen
-adb shell am start -n "$PKG/.CityClockConfigActivity" --ei appWidgetId 9999 > /dev/null; sleep 2
-shot 20c_city_widget_settings 1
-expect "City clock"
-tap "Dark"
-tap "Tehran"
-shot 20d_city_widget_tehran_dark 1
-tap "Done"
+# 10b. City clock widget: placed on the home screen, then its settings (opened for that real widget)
 launch
 tap "More options"; tap "Settings"
 scroll_to "Add a city clock"
 tap "Add a city clock"
 sleep 2
-shot 20e_pin_city_clock 1
+shot 20c_pin_city_clock 1
 tap_any "Add automatically" "ADD AUTOMATICALLY" "Add to home screen" "ADD TO HOME SCREEN" "Add" "ADD"
 sleep 2
 adb shell input keyevent KEYCODE_HOME
-shot 20f_home_city_clock 3
+shot 20d_home_city_clock 3
 found=0
 for i in 1 2 3; do
   dump
   if grep -q 'id/city_name' "$OUT/.ui.xml"; then found=1; break; fi
   adb shell input swipe 900 1200 150 1200 300; sleep 2
 done
-shot 20g_home_city_clock_found 1
+shot 20e_home_city_clock_found 1
 [ "$found" = 1 ] && log "ok: city clock widget is on the home screen" || fail "city clock widget not visible"
+[ "$API" -ge 31 ] && { grep -q 'AnalogClock' "$OUT/.ui.xml" && log "ok: analog clock" || fail "no analog clock on Android 12+"; }
+WID=$(adb shell dumpsys appwidget | tr -d '\r' | grep -B3 "CityClockProvider" | sed -n 's/.*id=\([0-9][0-9]*\).*/\1/p' | head -n1)
+log "city widget id: ${WID:-none}"
+if [ -n "$WID" ]; then
+  adb shell am start -n "$PKG/.CityClockConfigActivity" --ei appWidgetId "$WID" > /dev/null; sleep 2
+  shot 20f_city_widget_settings 1
+  expect "City clock"
+  tap "Dark"
+  tap "Tehran"
+  shot 20g_city_widget_tehran_dark 1
+  tap "Done"
+  adb shell input keyevent KEYCODE_HOME
+  sleep 2
+  for i in 1 2 3; do dump; grep -q 'id/city_name' "$OUT/.ui.xml" && break; adb shell input swipe 900 1200 150 1200 300; sleep 2; done
+  shot 20h_city_clock_tehran 1
+  expect "Tehran"
+else
+  fail "city widget id not found"
+fi
+# A configure screen opened for a widget that is not ours must close at once.
+adb shell am start -n "$PKG/.CityClockConfigActivity" --ei appWidgetId 987654 > /dev/null; sleep 2
+expect_not "City clock"
 launch
 
 # 11. 12-hour format and dark theme from the app settings

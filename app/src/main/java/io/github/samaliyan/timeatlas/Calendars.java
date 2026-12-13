@@ -211,7 +211,7 @@ public final class Calendars {
             }
         }
         int hy0 = toHijri(LocalDate.of(year, 1, 1))[0];
-        for (int hy = hy0; hy <= hy0 + 1; hy++) {
+        for (int hy = hy0; hy <= hy0 + 2; hy++) {          // up to three Hijri years touch one Gregorian year
             for (Object[] h : IRAN_LUNAR) {
                 int m = (Integer) h[0], day = (Integer) h[1];
                 if (day == 0) day = hijriMonthLength(hy, m);

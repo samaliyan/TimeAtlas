@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.2 — 2026-12-13
+
+Planning across time zones.
+
+- Meeting planner: every city's working hours as a bar for one day, the time everyone is at work (or the least bad time when there is none), and "Use this time" to see it on the main screen.
+- Working hours and days off per city (long-press a city). Defaults follow the country, e.g. Friday off in Iran, Friday and Saturday in the Gulf.
+- Public holidays: a note under a city on its holidays, on weekends and in the week before a clock change. Iran's holidays are calculated from the official calendar; other countries come from Nager.Date.
+- Persian (Jalali) date next to the date, in the app and on widgets: off, Iran cities only, or all cities.
+- Reminders at another city's time ("9:00 in Melbourne"), with a notification before it and an option to add it to your calendar.
+- Alerts: 3 days before daylight saving starts or ends in one of your cities, and severe weather tomorrow when most weather sources agree. Each can be turned off.
+- Your own name for a city (long-press → Rename), used in the app, widgets and shared text.
+- Sunrise, sunset and day length in the weather screen.
+- New "City clock" widget: one city with an analog clock (Android 12+; a large digital clock before that), date and weather.
+
 ## 1.1 — 2026-12-13
 
 Weather forecast, checked across five sources.

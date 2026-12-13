@@ -97,6 +97,7 @@ public final class MainActivity extends Activity {
             editMode = saved.getBoolean(S_EDIT, false);
         }
         setContentView(buildLayout());
+        if (customMs >= 0) ruler.setTime(customMs);     // after rotation or a theme change: keep the chosen moment
         updater = new Updater(this, ui);
         wxRepo = WeatherRepo.get(this);
         holidays = HolidayRepo.get(this);
@@ -121,6 +122,7 @@ public final class MainActivity extends Activity {
         reload();
         if (weatherOn) wxRepo.refresh(cities, false);
         holidays.refresh(cities);
+        Reminders.rescheduleAll(this);     // alarms are lost on force-stop / some battery savers; cheap to set again
         WeatherJob.sync(this);
         if (!receiverOn) {
             IntentFilter f = new IntentFilter(Intent.ACTION_TIME_TICK);
@@ -559,7 +561,9 @@ public final class MainActivity extends Activity {
             parts.add(h.name + (h.approximate ? " (" + getString(R.string.approximate) + ")" : ""));
         }
         String holidayText = parts.isEmpty() ? "" : getString(R.string.holiday_today, String.join(", ", parts));
-        java.time.zone.ZoneOffsetTransition change = Planner.nextClockChange(r.zone, t.toInstant().toEpochMilli(), 7);
+        // From the start of that day, so a change earlier on the same day is still mentioned.
+        long dayStart = d.atStartOfDay(r.zone).toInstant().toEpochMilli();
+        java.time.zone.ZoneOffsetTransition change = Planner.nextClockChange(r.zone, dayStart - 1, 7);
         String text = holidayText;
         if (change != null) {
             text += (text.isEmpty() ? "" : "  ·  ") + Planner.clockChangeLabel(change, r.zone);
@@ -658,7 +662,14 @@ public final class MainActivity extends Activity {
         City city = anchor();
         if (city == null) return;
         if (customMs < 0) {
-            pickTime(city, this::showReminderDialog);
+            pickTime(city, () -> {
+                // A time earlier than now (picked from "now") means tomorrow.
+                if (customMs >= 0 && customMs <= System.currentTimeMillis()) {
+                    ZonedDateTime t = Instant.ofEpochMilli(customMs).atZone(ZoneId.of(city.zoneId));
+                    setLocal(city, t.toLocalDate().plusDays(1), t.toLocalTime());
+                }
+                showReminderDialog();
+            });
             return;
         }
         showReminderDialog();
@@ -750,7 +761,7 @@ public final class MainActivity extends Activity {
                 .putExtra(CalendarContract.Events.TITLE, title)
                 .putExtra(CalendarContract.Events.EVENT_TIMEZONE, city.zoneId)
                 .putExtra(CalendarContract.Events.DESCRIPTION, Reminders.describe(this,
-                        new Reminder(0, title, at, 0, city.key(), store.hasLabel(city) ? store.label(city) : "")));
+                        new Reminder(0, title, at, 0, city.key(), store.hasLabel(city) ? store.label(city) : ""), false));
         try {
             startActivity(i);
         } catch (RuntimeException e) {

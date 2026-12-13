@@ -78,6 +78,7 @@ public final class SettingsActivity extends Activity {
         item(getString(R.string.time_format), fmts[store.timeFormat()], v -> choose(R.string.time_format, fmts, store.timeFormat(), i -> {
             store.setTimeFormat(i);
             WidgetProvider.updateAll(this);
+            CityClockProvider.updateAll(this);
             build();
         }));
         String[] themes = {getString(R.string.phone_setting), getString(R.string.theme_light), getString(R.string.theme_dark)};

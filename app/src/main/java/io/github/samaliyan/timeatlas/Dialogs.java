@@ -110,14 +110,21 @@ final class Dialogs {
         AlertDialog d = new AlertDialog.Builder(a, ui.dialogTheme())
                 .setTitle(a.getString(R.string.working_hours_title, store.label(city)))
                 .setView(box)
-                .setPositiveButton(R.string.save, (dlg, w) -> {
-                    store.setWorkWeek(city, new Planner.WorkWeek(start[0], end[0], off));
-                    done.run();
-                })
+                .setPositiveButton(R.string.save, null)
                 .setNegativeButton(R.string.cancel, null)
                 .setNeutralButton(R.string.reset, null)
                 .create();
-        d.setOnShowListener(x -> d.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
+        d.setOnShowListener(x -> {
+            d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+                if (start[0] == end[0]) {         // zero working hours would silently break the planner
+                    android.widget.Toast.makeText(a, R.string.hours_same, android.widget.Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                store.setWorkWeek(city, new Planner.WorkWeek(start[0], end[0], off));
+                d.dismiss();
+                done.run();
+            });
+            d.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
             // Back to the country's usual hours; stays open so the user sees what "usual" is.
             Planner.WorkWeek def = Planner.defaultWorkWeek(city.countryCode);
             start[0] = def.startMin;
@@ -125,7 +132,8 @@ final class Dialogs {
             startBtn.setText(Planner.hm(start[0], h24));
             endBtn.setText(Planner.hm(end[0], h24));
             for (int i = 0; i < order.length; i++) boxes[i].setChecked(def.weekend.contains(order[i]));
-        }));
+            });
+        });
         d.show();
     }
 

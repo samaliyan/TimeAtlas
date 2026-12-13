@@ -13,6 +13,7 @@
 
     <AnalogClock
         android:id="@+id/preview_city_analog"
+        android:timeZone="Europe/London"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_marginBottom="4dp"
@@ -31,6 +32,7 @@
 
     <TextClock
         android:id="@+id/preview_city_time"
+        android:timeZone="Europe/London"
         style="@style/WidgetTimeGrid"
         android:layout_height="22dp"
         android:autoSizeMaxTextSize="16sp" />
@@ -45,6 +47,7 @@
 
         <TextClock
             android:id="@+id/preview_city_day"
+            android:timeZone="Europe/London"
             style="@style/WidgetDay"
             android:layout_marginTop="0dp" />
 
@@ -67,8 +70,8 @@
             android:id="@+id/preview_city_temp"
             style="@style/WidgetTemp"
             android:layout_marginEnd="0dp"
-            android:textSize="12sp"
-            android:visibility="gone" />
+            android:text="12°"
+            android:textSize="12sp" />
     </LinearLayout>
 
     <TextView

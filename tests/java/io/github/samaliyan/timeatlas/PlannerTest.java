@@ -33,6 +33,7 @@ public final class PlannerTest {
         alerts();
         reminders();
         labels();
+        auditFixes();
         System.out.println("\nPlanner passed: " + passed + "   Failed: " + failed);
         if (failed > 0) System.exit(1);
     }
@@ -285,5 +286,36 @@ public final class PlannerTest {
         String named = TimeMath.shareText(l, tehran, at, true, c -> c == mel ? "Office" : c.name);
         check(named.contains("Office  17:30") && !named.contains("Melbourne"), "share text uses the user's names: " + named.replace('\n', '|'));
         check(named.contains("Tehran  10:00"), "share text aligns to the longest name");
+    }
+
+    static void auditFixes() {
+        // Night shift 22:00–06:00 in Tehran (Friday off): Thursday night works, Friday night is off.
+        ZoneId teh = ZoneId.of("Asia/Tehran");
+        Planner.WorkWeek night = new Planner.WorkWeek(22 * 60, 6 * 60, java.util.EnumSet.of(java.time.DayOfWeek.FRIDAY));
+        long friEarly = java.time.ZonedDateTime.of(2026, 12, 18, 3, 0, 0, 0, teh).toInstant().toEpochMilli();   // Fri 03:00
+        long satEarly = java.time.ZonedDateTime.of(2026, 12, 19, 3, 0, 0, 0, teh).toInstant().toEpochMilli();   // Sat 03:00
+        long friLate = java.time.ZonedDateTime.of(2026, 12, 18, 23, 0, 0, 0, teh).toInstant().toEpochMilli();   // Fri 23:00
+        check(Planner.state(teh, night, null, friEarly) == Planner.State.WORK, "night shift: Thursday's shift continues Friday 03:00");
+        check(Planner.state(teh, night, null, friLate) == Planner.State.OFF, "night shift: Friday's shift is a day off");
+        check(Planner.state(teh, night, null, satEarly) == Planner.State.OFF, "night shift: Saturday 03:00 belongs to Friday's shift (off)");
+
+        // Holiday answers: only a real list counts (v3 retired → v4 must be asked).
+        check(!Holidays.isHolidayList("[]"), "empty array is not a holiday list");
+        check(!Holidays.isHolidayList("{\"message\":\"deprecated\"}"), "an object is not a holiday list");
+        check(!Holidays.isHolidayList("<html>"), "HTML is not a holiday list");
+        check(!Holidays.isHolidayList(""), "nothing is not a holiday list");
+        check(Holidays.isHolidayList("[{\"date\":\"2027-01-01\",\"name\":\"New Year\"}]"), "a dated entry is a list");
+
+        // Iran holidays: every lunar holiday of a Gregorian year, also when three Hijri years touch it.
+        for (int y = 2025; y <= 2045; y++) {
+            int ashura = 0;
+            for (Calendars.Holiday h : Calendars.iranHolidays(y)) if (h.name.equals("Ashura")) ashura++;
+            int expected = 0;                       // independent count: every 10 Muharram that falls in y
+            for (LocalDate d = LocalDate.of(y, 1, 1); d.getYear() == y; d = d.plusDays(1)) {
+                int[] h = Calendars.toHijri(d);
+                if (h[1] == 1 && h[2] == 10) expected++;
+            }
+            check(ashura == expected && expected >= 1, "Ashura in " + y + ": " + ashura + " of " + expected);
+        }
     }
 }

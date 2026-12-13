@@ -50,6 +50,9 @@ public final class WeatherJob extends JobService {
                 WidgetProvider.updateAll(this);
                 CityClockProvider.updateAll(this);
                 alerts(this, s, cities);
+            } catch (Throwable t) {
+                // A background failure must never take the app down; the next hourly run tries again.
+                android.util.Log.w("TimeAtlas", "background job failed", t);
             } finally {
                 jobFinished(params, false);
             }
@@ -60,6 +63,7 @@ public final class WeatherJob extends JobService {
 
     /** Clock changes within 3 days and severe weather tomorrow; each alert is sent once. */
     static void alerts(Context c, Store s, List<City> cities) {
+        if (!Notifier.allowed(c)) return;            // not marked as sent: they come once notifications are on
         long now = System.currentTimeMillis();
         if (s.dstAlerts()) {
             for (City city : cities) {

@@ -47,6 +47,10 @@ public final class WidgetConfigActivity extends Activity {
 
         Bundle extras = getIntent().getExtras();
         if (extras != null) widgetId = extras.getInt(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID);
+        if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID && !WidgetProvider.owns(this, widgetId, WidgetProvider.class)) {
+            finish();                         // not one of our widgets: ignore
+            return;
+        }
         // Back must not cancel placing the widget: it simply keeps the current settings.
         if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
             setResult(RESULT_OK, new Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId));
@@ -98,7 +102,9 @@ public final class WidgetConfigActivity extends Activity {
             b.setPadding(ui.dp(4), 0, ui.dp(4), 0);
             b.setMinWidth(0);
             b.setOnClickListener(v -> {
+                if (store.widgetStyle() == style) return;
                 store.setWidgetStyle(style);
+                WidgetProvider.restyle(this);
                 changed();
             });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ui.dp(40), 1);

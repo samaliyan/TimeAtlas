@@ -25,7 +25,7 @@ public final class CityClockConfigActivity extends Activity {
     private Store store;
     private int widgetId = AppWidgetManager.INVALID_APPWIDGET_ID;
     private String cityKey;
-    private int style;
+    private int style, styleAtStart;
     private FrameLayout preview;
     private LinearLayout styleRow;
     private final List<RadioButton> radios = new ArrayList<>();
@@ -37,15 +37,18 @@ public final class CityClockConfigActivity extends Activity {
         store = new Store(this);
         Bundle extras = getIntent().getExtras();
         if (extras != null) widgetId = extras.getInt(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID);
-        if (widgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
-            finish();
+        if (widgetId == AppWidgetManager.INVALID_APPWIDGET_ID || !WidgetProvider.owns(this, widgetId, CityClockProvider.class)) {
+            finish();                         // only our own city widgets can be set up here
             return;
         }
         setResult(RESULT_OK, new Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId));   // back keeps the widget
         List<City> cities = store.cities();
-        City current = CityClockProvider.cityFor(this, widgetId);
-        cityKey = current != null ? current.key() : null;
+        // No city chosen yet = follows the home city (also when the home city changes later).
+        cityKey = store.cityWidgetCity(widgetId);
+        if (cityKey != null && CityClockProvider.cityFor(this, widgetId) == null) cityKey = null;
         style = store.cityWidgetStyle(widgetId);
+        styleAtStart = style;
+        final City home = store.home(cities);
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -104,8 +107,14 @@ public final class CityClockConfigActivity extends Activity {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setBackground(ui.round(ui.surface, 20));
-        for (City city : cities) box.addView(cityRow(city));
+        for (City city : cities) box.addView(cityRow(city, cityKey == null ? city.equals(home) : city.key().equals(cityKey)));
         c.addView(box);
+        if (cities.isEmpty()) {
+            TextView none = ui.text(14, ui.sub, Ui.REGULAR);
+            none.setText(R.string.widget_no_cities);
+            none.setPadding(ui.dp(16), ui.dp(16), ui.dp(16), ui.dp(16));
+            box.addView(none);
+        }
         setContentView(root);
         changed();
     }
@@ -115,7 +124,7 @@ public final class CityClockConfigActivity extends Activity {
         done();
     }
 
-    private View cityRow(final City city) {
+    private View cityRow(final City city, boolean checked) {
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(ui.dp(16), ui.dp(4), ui.dp(8), ui.dp(4));
@@ -127,7 +136,7 @@ public final class CityClockConfigActivity extends Activity {
         RadioButton rb = new RadioButton(this);
         int[][] states = {{android.R.attr.state_checked}, {}};
         rb.setButtonTintList(new ColorStateList(states, new int[]{ui.accent, ui.sub}));
-        rb.setChecked(city.key().equals(cityKey));
+        rb.setChecked(checked);
         rb.setContentDescription(store.label(city));
         rb.setClickable(false);
         radios.add(rb);
@@ -169,7 +178,26 @@ public final class CityClockConfigActivity extends Activity {
     private void done() {
         store.setCityWidget(widgetId, cityKey, style);
         AppWidgetManager m = AppWidgetManager.getInstance(this);
-        if (m != null) CityClockProvider.update(this, m, widgetId);
+        if (m != null) {
+            if (style != styleAtStart) {     // build the widget again so no old colours stay (see WidgetProvider.restyle)
+                try {
+                    m.updateAppWidget(widgetId, new RemoteViews(getPackageName(), R.layout.widget_loading));
+                } catch (RuntimeException ignored) {
+                    // the real update below still runs
+                }
+            }
+            CityClockProvider.update(this, m, widgetId);
+        }
+        Reminders.scheduleNewDay(this);
         finish();
+    }
+
+    @Override protected void onPause() {
+        super.onPause();
+        if (isFinishing()) return;
+        // Left with Home instead of Done: the settings are already saved; draw the widget with them.
+        store.setCityWidget(widgetId, cityKey, style);
+        AppWidgetManager m = AppWidgetManager.getInstance(this);
+        if (m != null) CityClockProvider.update(this, m, widgetId);
     }
 }

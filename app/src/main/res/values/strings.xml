@@ -161,7 +161,7 @@
     <string name="approximate">approx.</string>
     <string name="holiday_data">Holiday data</string>
     <string name="holiday_data_hint">Public holidays and where they come from</string>
-    <string name="holidays_attribution">Public holidays: Nager.Date (date.nager.at). Iran: official calendar of the University of Tehran\'s Geophysics Institute; lunar holidays after the published calendar are approximate.</string>
+    <string name="holidays_attribution">Public holidays: Nager.Date (date.nager.at and nagerholidays.com). Iran: official calendar of the University of Tehran\'s Geophysics Institute; lunar holidays after the published calendar are approximate.</string>
 
     <!-- Working hours and planner -->
     <string name="working_hours">Working hours</string>
@@ -169,6 +169,7 @@
     <string name="starts">Starts</string>
     <string name="ends">Ends</string>
     <string name="days_off">Days off</string>
+    <string name="hours_same">Start and end must be different</string>
     <string name="reset">Reset</string>
     <string name="planner">Meeting planner</string>
     <string name="planner_hint">Tap a city to change its working hours. Tap or drag on the bars to pick a time.</string>
@@ -195,6 +196,7 @@
     <string name="reminder_in_city">%1$s in %2$s</string>
     <string name="reminder_here">%1$s here</string>
     <string name="reminder_lead">in %1$d min</string>
+    <string name="reminder_lead_list">notice %1$d min before</string>
     <string name="notify_me">Notify me</string>
     <string name="lead_0">At the time</string>
     <string name="lead_5">5 min before</string>
