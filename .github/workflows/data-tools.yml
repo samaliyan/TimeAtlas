@@ -1,0 +1,44 @@
+name: Data tools (maintenance)
+
+# Run by hand when cities are added: geocodes them (verified by country + time zone), checks which
+# weather models answer, and records real API responses for the unit tests.
+# Results are pushed to the branch data-tools-output.
+on:
+  workflow_dispatch:
+    inputs:
+      models:
+        description: Open-Meteo models for the combined request
+        default: ecmwf_ifs025,gfs_seamless,icon_seamless,ukmo_seamless
+
+permissions:
+  contents: write
+
+jobs:
+  data:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install tzdata
+      - name: Probe, fixtures, geocode
+        run: |
+          python3 tools/weather_data.py probe "${{ inputs.models }}"
+          python3 tools/weather_data.py fixtures
+          python3 tools/weather_data.py geocode
+      - name: Publish to branch data-tools-output
+        if: always()
+        run: |
+          [ -d out ] || exit 0
+          cp -r out "$RUNNER_TEMP/out"
+          git config user.name "data-tools"
+          git config user.email "data-tools@users.noreply.github.com"
+          git checkout --orphan data-tools-output
+          git rm -rq --cached . > /dev/null
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -r "$RUNNER_TEMP/out/." .
+          git add -A
+          git commit -qm "Data tools output, run ${{ github.run_number }}"
+          git push -f origin HEAD:refs/heads/data-tools-output

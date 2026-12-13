@@ -6,6 +6,8 @@ on:
     paths-ignore:
       - '**.md'
       - 'docs/**'
+      - 'tools/**'
+      - '.github/workflows/data-tools.yml'
       - 'tests/ui/**'
       - '.github/workflows/ui-test.yml'
   workflow_dispatch:

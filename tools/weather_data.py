@@ -1,0 +1,155 @@
+#!/usr/bin/env python3
+"""Maintenance tool (runs in GitHub Actions, needs internet; standard library only).
+
+1. geocode  - finds coordinates for every curated city in CityData.java with the Open-Meteo
+              geocoding API. A result is accepted only if its country AND its time zone match
+              the city's entry (time zones are compared by their actual UTC offsets, so links
+              like Europe/Kyiv = Europe/Kiev count as equal). Writes out/coords.txt.
+2. probe    - asks Open-Meteo for every candidate weather model separately and reports which
+              variables each one really returns (out/probe.txt).
+3. fixtures - saves real responses (Open-Meteo multi-model, MET Norway) for 3 cities, used by
+              the offline unit tests (out/fixtures/).
+"""
+import json, os, re, sys, time, unicodedata, urllib.parse, urllib.request
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
+
+UA = "TimeAtlas-tools/1.1 github.com/samaliyan/TimeAtlas"
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.path.join(ROOT, "out")
+CITY_DATA = os.path.join(ROOT, "app/src/main/java/io/github/samaliyan/timeatlas/CityData.java")
+MODELS = ["ecmwf_ifs025", "ecmwf_ifs", "gfs_seamless", "icon_seamless", "ukmo_seamless",
+          "meteofrance_seamless", "jma_seamless", "gem_seamless"]
+HOURLY = "temperature_2m,relative_humidity_2m,precipitation,weather_code,wind_speed_10m,is_day"
+
+
+def get(url, raw=False):
+    req = urllib.request.Request(url, headers={"User-Agent": UA})
+    for attempt in range(4):
+        try:
+            with urllib.request.urlopen(req, timeout=40) as r:
+                body = r.read()
+                return (body, dict(r.headers)) if raw else json.loads(body)
+        except Exception as e:
+            if attempt == 3:
+                raise
+            time.sleep(2 + attempt * 3)
+
+
+def entries():
+    src = open(CITY_DATA, encoding="utf-8").read()
+    for m in re.finditer(r'^\s*"([^"]+)",\s*$', src, re.M):
+        p = m.group(1).split("|")
+        yield p
+
+
+def same_zone(a, b):
+    if a == b:
+        return True
+    try:
+        za, zb = ZoneInfo(a), ZoneInfo(b)
+    except Exception:
+        return False
+    t = datetime(2025, 1, 1, tzinfo=timezone.utc)
+    while t < datetime(2028, 1, 1, tzinfo=timezone.utc):
+        if t.astimezone(za).utcoffset() != t.astimezone(zb).utcoffset():
+            return False
+        t += timedelta(days=7)
+    return True
+
+
+def ascii_of(s):
+    return unicodedata.normalize("NFD", s).encode("ascii", "ignore").decode()
+
+
+def geocode():
+    lines, bad = [], []
+    for p in entries():
+        name, cc, zone = p[0], p[1], p[2]
+        aliases = [a.strip() for a in (p[3].split(",") if len(p) > 3 else []) if len(a.strip()) > 3]
+        if not cc:
+            lines.append(f"{name}|{cc}|{zone}|-|-|no location")
+            continue
+        queries = []
+        for q in [name, ascii_of(name), name.split(",")[0], name.replace("'", "")] + aliases:
+            if q and q not in queries:
+                queries.append(q)
+        best = None
+        for q in queries:
+            url = "https://geocoding-api.open-meteo.com/v1/search?" + urllib.parse.urlencode(
+                {"name": q, "count": 30, "language": "en", "format": "json"})
+            res = get(url).get("results", []) or []
+            ok = [r for r in res if (r.get("country_code") or "").upper() == cc
+                  and r.get("timezone") and same_zone(r["timezone"], zone)]
+            if ok:
+                # Prefer capitals / admin seats, then the largest population.
+                rank = {"PPLC": 3, "PPLA": 2, "PPLA2": 1}
+                best = max(ok, key=lambda r: (rank.get(r.get("feature_code"), 0), r.get("population") or 0))
+                best["_q"] = q
+                break
+            time.sleep(0.15)
+        if best:
+            lines.append(f"{name}|{cc}|{zone}|{best['latitude']:.4f}|{best['longitude']:.4f}|"
+                         f"q={best['_q']} -> {best.get('name')}, {best.get('admin1', '')}, pop={best.get('population')}, "
+                         f"{best.get('feature_code')}, tz={best.get('timezone')}")
+        else:
+            lines.append(f"{name}|{cc}|{zone}|?|?|NOT FOUND (tried {queries})")
+            bad.append(name)
+        time.sleep(0.15)
+    open(os.path.join(OUT, "coords.txt"), "w", encoding="utf-8").write("\n".join(lines) + "\n")
+    print(f"geocoded {len(lines)} entries, not found: {bad}")
+
+
+LOCS = [("tehran", 35.6944, 51.4215), ("melbourne", -37.814, 144.9633), ("new_york", 40.7143, -74.006)]
+
+
+def probe():
+    out = []
+    lat = ",".join(str(l[1]) for l in LOCS)
+    lon = ",".join(str(l[2]) for l in LOCS)
+    for m in MODELS:
+        url = ("https://api.open-meteo.com/v1/forecast?" + urllib.parse.urlencode({
+            "latitude": lat, "longitude": lon, "hourly": HOURLY, "models": m, "past_days": 1,
+            "forecast_days": 10, "timeformat": "unixtime", "timezone": "GMT", "wind_speed_unit": "kmh"}))
+        try:
+            data = get(url)
+            first = data[0] if isinstance(data, list) else data
+            h = first["hourly"]
+            counts = {k: sum(1 for v in vals if v is not None) for k, vals in h.items() if k != "time"}
+            out.append(f"{m}: hours={len(h['time'])} keys={counts}")
+        except Exception as e:
+            out.append(f"{m}: ERROR {e}")
+    # Also the exact combined request the app will make, to learn the key naming.
+    chosen = sys.argv[2] if len(sys.argv) > 2 else "ecmwf_ifs025,gfs_seamless,icon_seamless,ukmo_seamless"
+    url = ("https://api.open-meteo.com/v1/forecast?" + urllib.parse.urlencode({
+        "latitude": lat, "longitude": lon, "hourly": HOURLY, "models": chosen, "past_days": 1,
+        "forecast_days": 10, "timeformat": "unixtime", "timezone": "GMT", "wind_speed_unit": "kmh"}))
+    body, headers = get(url, raw=True)
+    data = json.loads(body)
+    out.append("combined keys: " + ", ".join(sorted(data[0]["hourly"].keys())))
+    os.makedirs(os.path.join(OUT, "fixtures"), exist_ok=True)
+    open(os.path.join(OUT, "fixtures", "openmeteo_3cities.json"), "wb").write(body)
+    out.append("combined url: " + url)
+    open(os.path.join(OUT, "probe.txt"), "w").write("\n".join(out) + "\n")
+    print("\n".join(out))
+
+
+def fixtures():
+    os.makedirs(os.path.join(OUT, "fixtures"), exist_ok=True)
+    for name, la, lo in LOCS:
+        url = f"https://api.met.no/weatherapi/locationforecast/2.0/compact?lat={la:.4f}&lon={lo:.4f}"
+        body, headers = get(url, raw=True)
+        open(os.path.join(OUT, "fixtures", f"met_{name}.json"), "wb").write(body)
+        print(name, "MET", len(body), "Expires:", headers.get("Expires"), "Last-Modified:", headers.get("Last-Modified"))
+        time.sleep(1)
+
+
+if __name__ == "__main__":
+    os.makedirs(OUT, exist_ok=True)
+    what = sys.argv[1] if len(sys.argv) > 1 else "all"
+    if what in ("all", "probe"):
+        probe()
+    if what in ("all", "fixtures"):
+        fixtures()
+    if what in ("all", "geocode"):
+        geocode()
