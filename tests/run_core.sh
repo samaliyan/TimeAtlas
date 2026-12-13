@@ -8,7 +8,7 @@ T=tests/java/io/github/samaliyan/timeatlas
 javac -encoding UTF-8 -Xlint:all -Werror -d "$OUT" \
   "$S/City.java" "$S/CityData.java" "$S/CityDb.java" "$S/CityCodec.java" "$S/TimeMath.java" \
   "$S/Json.java" "$S/Weather.java" "$S/WeatherSources.java" \
-  "$S/Calendars.java" "$S/Holidays.java" "$S/Planner.java" "$S/Reminder.java" \
+  "$S/Calendars.java" "$S/Holidays.java" "$S/Planner.java" "$S/Occasions.java" "$S/Reminder.java" \
   "$T/CoreTest.java" "$T/WeatherTest.java" "$T/PlannerTest.java"
 java -Dstdout.encoding=UTF-8 -cp "$OUT" io.github.samaliyan.timeatlas.CoreTest
 java -Dstdout.encoding=UTF-8 -cp "$OUT" io.github.samaliyan.timeatlas.WeatherTest

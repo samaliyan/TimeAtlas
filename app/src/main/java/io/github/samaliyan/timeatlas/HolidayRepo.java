@@ -114,14 +114,23 @@ final class HolidayRepo {
 
     /** Downloads missing or old years (last, this and next year) for the cities' countries, in the background. */
     void refresh(List<City> cities) {
+        int year = LocalDate.now(ZoneId.systemDefault()).getYear();
+        fetch(cities, year - 1, year + 1);
+    }
+
+    /** Makes sure a year the user is looking at (e.g. in the calendar) is downloaded. */
+    void ensure(List<City> cities, int year) {
+        fetch(cities, year, year);
+    }
+
+    private void fetch(List<City> cities, final int fromYear, final int toYear) {
         final Set<String> countries = new HashSet<>();
         for (City c : cities) if (!c.countryCode.isEmpty() && !"IR".equals(c.countryCode)) countries.add(c.countryCode);
         if (countries.isEmpty()) return;
-        final int year = LocalDate.now(ZoneId.systemDefault()).getYear();
         worker.execute(() -> {
             boolean changed = false;
             for (String cc : countries) {
-                for (int y = year - 1; y <= year + 1; y++) changed |= fetchIfNeeded(cc, y);
+                for (int y = fromYear; y <= toYear; y++) changed |= fetchIfNeeded(cc, y);
             }
             if (changed) main.post(() -> {
                 for (Runnable r : new ArrayList<>(listeners)) r.run();

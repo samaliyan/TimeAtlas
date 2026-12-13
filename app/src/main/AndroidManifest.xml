@@ -14,6 +14,8 @@
         android:name="android.permission.SCHEDULE_EXACT_ALARM"
         android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <!-- Only if the user chooses to see the phone's own events in the calendar (asked then). -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
 
     <!-- The interface is English, so it stays left-to-right even when the phone uses a right-to-left language. -->
     <application
@@ -57,6 +59,10 @@
             android:name=".RemindersActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".CalendarActivity"
+            android:exported="false" />
+
         <!-- Reminder alarms and the widgets' new-day redraw: only this app's own alarms reach it. -->
         <receiver
             android:name=".Reminders"
@@ -70,6 +76,8 @@
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
                 <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
             </intent-filter>
         </receiver>
 
@@ -121,6 +129,18 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_city_info" />
+        </receiver>
+
+        <receiver
+            android:name=".CalendarWidget"
+            android:exported="true"
+            android:label="@string/calendar_widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_calendar_info" />
         </receiver>
     </application>
 </manifest>

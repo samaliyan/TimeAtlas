@@ -34,6 +34,7 @@ public final class PlannerTest {
         reminders();
         labels();
         auditFixes();
+        occasions();
         System.out.println("\nPlanner passed: " + passed + "   Failed: " + failed);
         if (failed > 0) System.exit(1);
     }
@@ -317,5 +318,38 @@ public final class PlannerTest {
             }
             check(ashura == expected && expected >= 1, "Ashura in " + y + ": " + ashura + " of " + expected);
         }
+    }
+
+    static void occasions() throws Exception {
+        String tsv = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("app/src/main/assets/occasions.tsv")), "UTF-8");
+        Occasions occ = new Occasions(tsv);
+        check(occ.size() > 550, "occasions loaded: " + occ.size());
+        // Iran's holidays from the occasions data match the holiday list used on the main screen.
+        for (int y = 2025; y <= 2028; y++) {
+            java.util.Set<LocalDate> a = new java.util.TreeSet<>(), b = new java.util.TreeSet<>();
+            for (java.util.Map.Entry<LocalDate, java.util.List<Occasions.Occasion>> e : occ.year(y).entrySet())
+                for (Occasions.Occasion o : e.getValue()) if (o.holiday && o.group == Occasions.Group.IRAN) a.add(e.getKey());
+            for (Calendars.Holiday h : Calendars.iranHolidays(y)) b.add(h.date);
+            java.util.Set<LocalDate> onlyA = new java.util.TreeSet<>(a), onlyB = new java.util.TreeSet<>(b);
+            onlyA.removeAll(b);
+            onlyB.removeAll(a);
+            check(a.equals(b), y + ": occasions holidays = main-screen holidays (only occasions " + onlyA + ", only list " + onlyB + ")");
+        }
+        String[][] known = {   // date, part of the title
+                {"2026-03-17", "چهارشنبه‌سوری"}, {"2026-03-20", "قدس"}, {"2026-09-13", "برنامه‌نویس"},
+                {"2026-11-27", "بلک فرایدی"}, {"2026-10-02", "قالیشویان"}, {"2026-03-17", "همسایگان"},
+                {"2026-12-21", "یلدا"}, {"2027-03-21", "نوروز"}, {"2026-06-25", "عاشورا"},
+        };
+        for (String[] k : known) {
+            boolean found = false;
+            for (Occasions.Occasion o : occ.on(LocalDate.parse(k[0]))) found |= o.title.contains(k[1]);
+            check(found, "occasion on " + k[0] + ": " + k[1]);
+        }
+        check(occ.isIranHoliday(LocalDate.of(2026, 3, 21)) && !occ.isIranHoliday(LocalDate.of(2026, 12, 21)), "Nowruz is a holiday, Yalda is not");
+        check(Calendars.jalaliMonthLength(1403, 12) == 30 && Calendars.jalaliMonthLength(1404, 12) == 29, "Esfand length in leap / normal years");
+        check(Calendars.hijriLabel(LocalDate.of(2026, 12, 13)).endsWith("1448"), "Hijri label: " + Calendars.hijriLabel(LocalDate.of(2026, 12, 13)));
+        int total = 0;
+        for (int y = 2020; y <= 2040; y++) total += occ.year(y).size();
+        check(total > 20 * 250, "occasions every year 2020–2040 (" + total + " days)");
     }
 }

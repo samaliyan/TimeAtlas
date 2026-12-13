@@ -1,0 +1,120 @@
+package io.github.samaliyan.timeatlas;
+
+import android.annotation.SuppressLint;
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.view.MotionEvent;
+import android.view.View;
+
+import java.time.LocalDate;
+
+/** Twelve small months of a Persian or Gregorian year; Fridays and Iran's holidays red; tap a month to open it. */
+final class YearView extends View {
+    interface Listener { void onMonth(int index); }
+
+    private final Ui ui;
+    private final float dp;
+    private final Paint title = new Paint(Paint.ANTI_ALIAS_FLAG), num = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint head = new Paint(Paint.ANTI_ALIAS_FLAG), fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final int red;
+    private String[] names;
+    private LocalDate[] firsts;
+    private int[] lengths;
+    private int currentMonth = -1;
+    private Occasions occ;
+    private LocalDate today;
+    private Listener listener;
+    private float downX, downY;
+
+    YearView(Context c, Ui ui) {
+        super(c);
+        this.ui = ui;
+        dp = c.getResources().getDisplayMetrics().density;
+        title.setTextSize(13 * dp);
+        title.setTypeface(Ui.MEDIUM);
+        num.setTextAlign(Paint.Align.CENTER);
+        num.setTextSize(9.5f * dp);
+        head.setTextAlign(Paint.Align.CENTER);
+        head.setTextSize(8.5f * dp);
+        red = ui.dark ? 0xFFFF7A72 : 0xFFD93025;
+    }
+
+    void setListener(Listener l) {
+        listener = l;
+    }
+
+    /** names[12], first day of each month, its length; {@code current} = this month's index or -1. */
+    void setData(String[] names, LocalDate[] firsts, int[] lengths, int current, Occasions occ, LocalDate today) {
+        this.names = names;
+        this.firsts = firsts;
+        this.lengths = lengths;
+        this.currentMonth = current;
+        this.occ = occ;
+        this.today = today;
+        requestLayout();
+        invalidate();
+    }
+
+    private float blockH() {
+        float cell = (getWidth() / 3f - 8 * dp) / 7f;
+        return 26 * dp + 14 * dp + 6 * cell * 0.92f + 12 * dp;
+    }
+
+    @Override protected void onMeasure(int w, int h) {
+        int width = MeasureSpec.getSize(w);
+        float cell = (width / 3f - 8 * dp) / 7f;
+        setMeasuredDimension(width, (int) (4 * (26 * dp + 14 * dp + 6 * cell * 0.92f + 12 * dp)));
+    }
+
+    @Override protected void onDraw(Canvas c) {
+        if (names == null) return;
+        float bw = getWidth() / 3f, bh = blockH(), cell = (bw - 8 * dp) / 7f, rowH = cell * 0.92f;
+        for (int m = 0; m < 12; m++) {
+            float x0 = (m % 3) * bw + 4 * dp, y0 = (m / 3) * bh;
+            if (m == currentMonth) {
+                fill.setColor(ui.accentSoft);
+                c.drawRoundRect(x0 - 2 * dp, y0 + 2 * dp, x0 + bw - 6 * dp, y0 + bh - 4 * dp, 12 * dp, 12 * dp, fill);
+            }
+            title.setColor(m == currentMonth ? ui.accent : ui.text);
+            c.drawText(names[m], x0 + 4 * dp, y0 + 20 * dp, title);
+            for (int i = 0; i < 7; i++) {
+                head.setColor(i == 6 ? red : ui.sub);
+                c.drawText(CalendarData.EN_WEEKDAYS[i].substring(0, 1), x0 + cell * i + cell / 2, y0 + 34 * dp, head);
+            }
+            int start = CalendarData.column(firsts[m]);
+            for (int d = 0; d < lengths[m]; d++) {
+                LocalDate date = firsts[m].plusDays(d);
+                int pos = start + d;
+                float cx = x0 + cell * (pos % 7) + cell / 2, cy = y0 + 40 * dp + (pos / 7) * rowH + rowH * 0.7f;
+                boolean now = date.equals(today);
+                if (now) {
+                    fill.setColor(ui.accent);
+                    c.drawCircle(cx, cy - 3.3f * dp, cell * 0.42f, fill);
+                }
+                num.setColor(now ? ui.onAccent : CalendarData.red(occ, date) ? red : ui.text);
+                c.drawText(String.valueOf(d + 1), cx, cy, num);
+            }
+        }
+    }
+
+    @SuppressLint("ClickableViewAccessibility")   // months can also be reached with the arrows in month view
+    @Override public boolean onTouchEvent(MotionEvent e) {
+        if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            downX = e.getX();
+            downY = e.getY();
+            return true;
+        }
+        if (e.getActionMasked() == MotionEvent.ACTION_UP && Math.abs(e.getX() - downX) < 20 * dp && Math.abs(e.getY() - downY) < 20 * dp) {
+            int col = (int) (e.getX() / (getWidth() / 3f)), row = (int) (e.getY() / blockH());
+            int m = row * 3 + Math.max(0, Math.min(2, col));
+            if (m >= 0 && m < 12 && listener != null) listener.onMonth(m);
+            performClick();
+        }
+        return e.getActionMasked() != MotionEvent.ACTION_MOVE || Math.abs(e.getX() - downX) < 20 * dp;
+    }
+
+    @Override public boolean performClick() {
+        return super.performClick();
+    }
+}

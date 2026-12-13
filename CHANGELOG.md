@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.3 — 2026-12-13
+
+Calendar.
+
+- A full calendar: week, month and year, in Persian months (Saturday first) or Gregorian months. Every day shows its Persian, Gregorian and Hijri date and its weekday in English and Persian.
+- All of Iran's official occasions and holidays from the University of Tehran calendar, including the lunar holidays; Fridays and holidays in red. International days and ancient Iranian festivals can be shown or hidden.
+- Holidays of the other countries in your list, and, if you allow it, the events of your phone's calendar.
+- Swipe or use the arrows to move; "Today" comes back; tap a month in the year view to open it.
+- Date converter: enter a Persian, Gregorian or Hijri date and see the others and the weekday.
+- New "Calendar" widget: this month with holidays and today's occasions.
+
 ## 1.2 — 2026-12-13
 
 Planning across time zones.

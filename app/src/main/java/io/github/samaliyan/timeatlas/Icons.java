@@ -15,7 +15,7 @@ import android.graphics.drawable.Drawable;
 final class Icons {
     private Icons() { }
 
-    enum Kind { PLUS, MORE, BACK, SHARE, DRAG, REMOVE, HOME, SUN, MOON, CHECK, CLOSE, SEARCH, CHEVRON_DOWN, REFRESH, CHEVRON_LEFT, CHEVRON_RIGHT, BELL, DELETE, SUNRISE, SUNSET, EDIT }
+    enum Kind { PLUS, MORE, BACK, SHARE, DRAG, REMOVE, HOME, SUN, MOON, CHECK, CLOSE, SEARCH, CHEVRON_DOWN, REFRESH, CHEVRON_LEFT, CHEVRON_RIGHT, BELL, DELETE, SUNRISE, SUNSET, EDIT, CALENDAR, CONVERT }
 
     static Drawable of(Kind kind, int color) {
         return new IconDrawable(kind, color);
@@ -191,6 +191,26 @@ final class Icons {
                     c.drawPath(path, stroke);
                     line(c, 4.5f, 11, 6, 12.5f);
                     line(c, 19.5f, 11, 18, 12.5f);
+                    break;
+                case CALENDAR:
+                    r.set(4, 5.5f, 20, 20);
+                    c.drawRoundRect(r, 2.5f, 2.5f, stroke);
+                    line(c, 4, 10, 20, 10);
+                    line(c, 8.5f, 3.5f, 8.5f, 7);
+                    line(c, 15.5f, 3.5f, 15.5f, 7);
+                    c.drawCircle(9, 14.5f, 1.2f, fill);
+                    c.drawCircle(15, 14.5f, 1.2f, fill);
+                    break;
+                case CONVERT:
+                    line(c, 5, 8, 18, 8);
+                    path.moveTo(14.5f, 4.5f);
+                    path.lineTo(18, 8);
+                    path.lineTo(14.5f, 11.5f);
+                    line(c, 19, 16, 6, 16);
+                    path.moveTo(9.5f, 12.5f);
+                    path.lineTo(6, 16);
+                    path.lineTo(9.5f, 19.5f);
+                    c.drawPath(path, stroke);
                     break;
                 case EDIT:
                     path.moveTo(4.5f, 19.5f);

@@ -242,4 +242,43 @@
     <string name="city_widget_city">City</string>
     <string name="city_widget_add">Add a city clock</string>
     <string name="city_widget_add_hint">One city on your home screen, with an analog clock on Android 12 and later. Your home city first; touch and hold the widget to change it.</string>
+
+    <!-- Calendar -->
+    <string name="calendar">Calendar</string>
+    <string name="today">Today</string>
+    <string name="week">Week</string>
+    <string name="month">Month</string>
+    <string name="year">Year</string>
+    <string name="previous">Previous</string>
+    <string name="next">Next</string>
+    <string name="convert_date">Convert a date</string>
+    <string name="go_to_date">Go to date</string>
+    <string name="close">Close</string>
+    <string name="show">Show</string>
+    <string name="persian">Persian</string>
+    <string name="gregorian">Gregorian</string>
+    <string name="hijri">Hijri</string>
+    <string name="selected_day">Selected day</string>
+    <string name="this_month">This month</string>
+    <string name="nothing_this_month">No occasions this month</string>
+    <string name="no_occasions">No occasions</string>
+    <string name="all_day">All day</string>
+    <string name="holiday_or_friday">holiday</string>
+    <string name="year_hint">Tap a month to open it.</string>
+    <string name="legend_holiday">Holiday</string>
+    <string name="legend_occasion">Occasion</string>
+    <string name="legend_foreign">Other countries</string>
+    <string name="legend_event">My events</string>
+    <string name="calendar_source">Occasions and holidays of Iran: official calendar of the University of Tehran (≈ marks a lunar date calculated beyond the published calendar). Other countries: Nager.Date.</string>
+    <string name="phone_events_hint">Show events from your phone\'s calendar here</string>
+    <string name="calendar_permission_denied">Calendar access was not allowed. You can allow it in Android settings.</string>
+    <string name="gregorian_months">Gregorian months</string>
+    <string name="international_days">International days</string>
+    <string name="ancient_festivals">Ancient Iranian festivals</string>
+    <string name="phone_events">My calendar events</string>
+    <string name="holidays_in">Holidays in %1$s</string>
+    <string name="calendar_widget_name">Calendar</string>
+    <string name="calendar_widget_add">Add a calendar widget</string>
+    <string name="calendar_widget_add_hint">This month on your home screen, with Iran\'s holidays and today\'s occasions</string>
+    <string name="calendar_widget_description">This month with Iran\'s holidays</string>
 </resources>

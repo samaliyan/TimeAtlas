@@ -140,17 +140,8 @@ public final class SettingsActivity extends Activity {
         section(R.string.section_widget);
         item(getString(R.string.widget_settings), getString(R.string.widget_settings_hint),
                 v -> startActivity(new Intent(this, WidgetConfigActivity.class)));
-        item(getString(R.string.city_widget_add), getString(R.string.city_widget_add_hint), v -> {
-            android.appwidget.AppWidgetManager awm = android.appwidget.AppWidgetManager.getInstance(this);
-            boolean ok = false;
-            try {
-                ok = awm != null && awm.isRequestPinAppWidgetSupported()
-                        && awm.requestPinAppWidget(new android.content.ComponentName(this, CityClockProvider.class), null, null);
-            } catch (RuntimeException e) {
-                ok = false;
-            }
-            if (!ok) Toast.makeText(this, R.string.widget_add_manual, Toast.LENGTH_LONG).show();
-        });
+        item(getString(R.string.city_widget_add), getString(R.string.city_widget_add_hint), v -> pin(CityClockProvider.class));
+        item(getString(R.string.calendar_widget_add), getString(R.string.calendar_widget_add_hint), v -> pin(CalendarWidget.class));
 
         section(R.string.section_updates);
         toggle(getString(R.string.auto_update), getString(R.string.auto_update_hint), store.autoUpdate(), store::setAutoUpdate);
@@ -181,6 +172,19 @@ public final class SettingsActivity extends Activity {
         if (Notifier.allowed(this)) return;
         if (android.os.Build.VERSION.SDK_INT >= 33 && !store.askedNotificationPermission()) Notifier.askOnce(this, store);
         else Dialogs.notificationsOff(this, ui);
+    }
+
+    /** Asks the launcher to place a widget (Android 8+ launchers); otherwise explains how to add it. */
+    private void pin(Class<?> provider) {
+        android.appwidget.AppWidgetManager awm = android.appwidget.AppWidgetManager.getInstance(this);
+        boolean ok;
+        try {
+            ok = awm != null && awm.isRequestPinAppWidgetSupported()
+                    && awm.requestPinAppWidget(new android.content.ComponentName(this, provider), null, null);
+        } catch (RuntimeException e) {
+            ok = false;
+        }
+        if (!ok) Toast.makeText(this, R.string.widget_add_manual, Toast.LENGTH_LONG).show();
     }
 
     private void open(String url) {

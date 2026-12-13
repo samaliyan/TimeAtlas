@@ -73,8 +73,8 @@ public final class Reminders extends BroadcastReceiver {
     }
 
     /**
-     * Widgets draw the Persian date as plain text (only the time and Gregorian date update by themselves),
-     * so they are redrawn just after midnight in the widget cities that show it.
+     * Widgets draw the Persian date (and the calendar widget its whole month) as plain text; only the time and
+     * the Gregorian date update by themselves. So they are redrawn just after midnight where it matters.
      */
     static void scheduleNewDay(Context c) {
         AlarmManager am = c.getSystemService(AlarmManager.class);
@@ -87,6 +87,10 @@ public final class Reminders extends BroadcastReceiver {
         if (WidgetProvider.hasWidgets(c)) shown.addAll(s.widgetCities(all));
         if (CityClockProvider.hasWidgets(c)) shown.addAll(all);     // any city can be on a city widget
         long now = System.currentTimeMillis(), next = Long.MAX_VALUE;
+        if (CalendarWidget.hasWidgets(c)) {                         // the calendar widget follows the phone's day
+            ZoneId z = ZoneId.systemDefault();
+            next = Instant.ofEpochMilli(now).atZone(z).toLocalDate().plusDays(1).atStartOfDay(z).toInstant().toEpochMilli();
+        }
         for (City city : shown) {
             if (!s.showJalali(city)) continue;
             ZoneId z = ZoneId.of(city.zoneId);
@@ -101,7 +105,8 @@ public final class Reminders extends BroadcastReceiver {
         String a = intent.getAction();
         if (DAY_ACTION.equals(a)) {
             WidgetProvider.updateAll(c);
-            CityClockProvider.updateAll(c);          // both reschedule the next one
+            CityClockProvider.updateAll(c);
+            CalendarWidget.updateAll(c);             // each reschedules the next one
             return;
         }
         if (!ACTION.equals(a)) return;

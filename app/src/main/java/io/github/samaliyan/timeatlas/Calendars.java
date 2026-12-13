@@ -53,6 +53,22 @@ public final class Calendars {
         return LocalDate.ofEpochDay(jdn - EPOCH_JDN);
     }
 
+    /** Days in a Jalali month (Esfand has 30 in leap years). */
+    public static int jalaliMonthLength(int jy, int jm) {
+        if (jm <= 6) return 31;
+        if (jm <= 11) return 30;
+        return (int) (fromJalali(jy + 1, 1, 1).toEpochDay() - fromJalali(jy, 12, 1).toEpochDay());
+    }
+
+    static final String[] HIJRI_MONTHS = {"Muharram", "Safar", "Rabi' I", "Rabi' II", "Jumada I", "Jumada II",
+            "Rajab", "Sha'ban", "Ramadan", "Shawwal", "Dhu al-Qa'dah", "Dhu al-Hijjah"};
+
+    /** "2 Jumada II 1448". */
+    public static String hijriLabel(LocalDate g) {
+        int[] h = toHijri(g);
+        return h[2] + " " + HIJRI_MONTHS[h[1] - 1] + " " + h[0];
+    }
+
     /** "22 Azar 1405". */
     public static String jalaliLabel(LocalDate g, boolean withYear) {
         int[] j = toJalali(g);
@@ -131,7 +147,7 @@ public final class Calendars {
     }
 
     /** Gregorian date of a Hijri date, or null when it is not in a month that exists. */
-    static LocalDate fromHijri(int hy, int hm, int hd, boolean[] exactOut) {
+    public static LocalDate fromHijri(int hy, int hm, int hd, boolean[] exactOut) {
         int idx = (hy - TABLE_YEAR) * 12 + (hm - TABLE_MONTH);
         if (idx >= 0 && idx < STARTS.length - 1) {
             long len = STARTS[idx + 1] - STARTS[idx];
@@ -146,7 +162,7 @@ public final class Calendars {
         return LocalDate.ofEpochDay(start + hd - 1);
     }
 
-    static int hijriMonthLength(int hy, int hm) {
+    public static int hijriMonthLength(int hy, int hm) {
         boolean[] ex = new boolean[1];
         LocalDate a = fromHijri(hy, hm, 1, ex), b = hm == 12 ? fromHijri(hy + 1, 1, 1, ex) : fromHijri(hy, hm + 1, 1, ex);
         return (int) ChronoUnit.DAYS.between(a, b);

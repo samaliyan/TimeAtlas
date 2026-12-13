@@ -186,6 +186,50 @@ shot 15j_reminder_deleted 1
 expect "No reminders"
 back
 
+# 9f. Calendar: month with three calendars and occasions, week, year, swipe, converter, options, phone events
+MONTHS='^(Farvardin|Ordibehesht|Khordad|Tir|Mordad|Shahrivar|Mehr|Aban|Azar|Dey|Bahman|Esfand) [0-9]{4}$'
+title_text() { dump; python3 -c "import re,sys; t=open(sys.argv[1]).read(); m=re.search(r'text=\"((Farvardin|Ordibehesht|Khordad|Tir|Mordad|Shahrivar|Mehr|Aban|Azar|Dey|Bahman|Esfand|January|February|March|April|May|June|July|August|September|October|November|December) [0-9]{4})\"', t); print(m.group(1) if m else '')" "$OUT/.ui.xml"; }
+tap "Calendar"
+shot 15k_calendar_month 1.5
+expect "Persian month title" "$MONTHS"
+expect "Persian weekday" "^(شنبه|یکشنبه|دوشنبه|سه‌شنبه|چهارشنبه|پنجشنبه|جمعه)$"
+expect "Hijri date" "(Muharram|Safar|Rabi|Jumada|Rajab|Sha'ban|Ramadan|Shawwal|Dhu al)"
+scroll_to "This month"
+expect "Persian occasion text" "[آ-ی]{4}"
+shot 15l_calendar_month_list 1
+adb shell input swipe 540 900 540 1900 300; adb shell input swipe 540 900 540 1900 300; sleep 0.5
+maybe_tap "Show"                                  # phone events: Android asks for calendar access
+maybe_tap "Allow" "ALLOW"
+T1=$(title_text)
+adb shell input swipe 900 1300 150 1300 150      # swipe left = next month
+sleep 1
+T2=$(title_text)
+[ -n "$T1" ] && [ "$T1" != "$T2" ] && log "ok: swipe moved from $T1 to $T2" || fail "swipe did not change the month ($T1 / $T2)"
+tap "Previous"
+T3=$(title_text)
+[ "$T3" = "$T1" ] && log "ok: back to $T1" || fail "previous went to $T3, expected $T1"
+tap "Week"
+shot 15m_calendar_week 1
+expect "Saturday"; expect "Friday"
+tap "Year"
+shot 15n_calendar_year 1
+expect "year hint" "^Tap a month"
+tap "Month"
+tap "Convert a date"
+shot 15o_convert_date 1
+expect "converter" "^(Go to date|GO TO DATE)$"
+tap_any "Hijri" "HIJRI"
+shot 15p_convert_hijri 1
+tap_any "Go to date" "GO TO DATE"
+tap "More options"
+tap "Gregorian months"
+shot 15q_calendar_gregorian 1
+expect "Gregorian month title" "^(January|February|March|April|May|June|July|August|September|October|November|December) [0-9]{4}$"
+tap "More options"
+tap "Gregorian months"
+tap "Today"
+back
+
 # 10. Settings and widget settings
 tap "More options"
 tap "Settings"
@@ -271,6 +315,25 @@ if adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedA
 else
   log "ok: settings screen refused a foreign widget id"
 fi
+launch
+
+# 10c. Calendar widget on the home screen
+tap "More options"; tap "Settings"
+scroll_to "Add a calendar widget"
+tap "Add a calendar widget"
+sleep 2
+tap_any "Add automatically" "ADD AUTOMATICALLY" "Add to home screen" "ADD TO HOME SCREEN" "Add" "ADD"
+sleep 2
+adb shell input keyevent KEYCODE_HOME
+found=0
+for i in 1 2 3; do
+  dump
+  if grep -q 'id/cal_title' "$OUT/.ui.xml"; then found=1; break; fi
+  adb shell input swipe 900 1200 150 1200 300; sleep 2
+done
+shot 20i_calendar_widget 1
+[ "$found" = 1 ] && log "ok: calendar widget is on the home screen" || fail "calendar widget not visible"
+expect "calendar widget month" "$MONTHS"
 launch
 
 # 11. 12-hour format and dark theme from the app settings

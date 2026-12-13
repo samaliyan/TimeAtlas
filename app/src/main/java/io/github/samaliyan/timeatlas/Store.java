@@ -308,6 +308,61 @@ final class Store {
         p.edit().remove("cw|" + widgetId).remove("cws|" + widgetId).apply();
     }
 
+    // ------------------------------------------------------------------ calendar
+
+    boolean calGregorian() {
+        return p.getBoolean("calGreg", false);
+    }
+
+    void setCalGregorian(boolean v) {
+        p.edit().putBoolean("calGreg", v).apply();
+    }
+
+    boolean calWorld() {
+        return p.getBoolean("calWorld", true);
+    }
+
+    void setCalWorld(boolean v) {
+        p.edit().putBoolean("calWorld", v).apply();
+    }
+
+    boolean calAncient() {
+        return p.getBoolean("calAncient", true);
+    }
+
+    void setCalAncient(boolean v) {
+        p.edit().putBoolean("calAncient", v).apply();
+    }
+
+    /** Events from the phone's own calendars (needs the calendar permission). */
+    boolean calPhone() {
+        return p.getBoolean("calPhone", false);
+    }
+
+    void setCalPhone(boolean v) {
+        p.edit().putBoolean("calPhone", v).apply();
+    }
+
+    boolean calPhoneHintClosed() {
+        return p.getBoolean("calPhoneHint", false);
+    }
+
+    void closeCalPhoneHint() {
+        p.edit().putBoolean("calPhoneHint", true).apply();
+    }
+
+    /** Countries whose holidays the calendar hides (all shown by default). */
+    java.util.Set<String> calHiddenCountries() {
+        return new java.util.HashSet<>(p.getStringSet("calHidden", java.util.Collections.emptySet()));
+    }
+
+    void setCalCountryShown(String cc, boolean shown) {
+        java.util.Set<String> s = calHiddenCountries();
+        if (shown) s.remove(cc);
+        else s.add(cc);
+        p.edit().putStringSet("calHidden", s).apply();
+    }
+
     // ------------------------------------------------------------------ updates
 
     boolean autoUpdate() {

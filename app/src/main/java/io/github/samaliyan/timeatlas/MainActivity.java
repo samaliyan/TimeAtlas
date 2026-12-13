@@ -69,7 +69,7 @@ public final class MainActivity extends Activity {
     private View emptyView, panel;
     private TextView title, caption, timeLabel, dateLabel;
     private TextView nowBtn, doneBtn;
-    private ImageButton addBtn, menuBtn, shareBtn, bellBtn;
+    private ImageButton addBtn, menuBtn, shareBtn, bellBtn, calBtn;
     private TimeRulerView ruler;
     private final List<Row> rows = new ArrayList<>();
 
@@ -205,6 +205,9 @@ public final class MainActivity extends Activity {
         doneBtn.setOnClickListener(v -> setEditMode(false));
         LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         dlp.rightMargin = ui.dp(12);
+        calBtn = ui.iconButton(Icons.Kind.CALENDAR, ui.text, getString(R.string.calendar));
+        calBtn.setOnClickListener(v -> startActivity(CalendarActivity.open(this, null)));
+        bar.addView(calBtn, new LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)));
         bar.addView(addBtn, new LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)));
         bar.addView(menuBtn, new LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)));
         bar.addView(doneBtn, dlp);
@@ -777,6 +780,7 @@ public final class MainActivity extends Activity {
 
     private void showMainMenu(View anchorView) {
         PopupMenu m = new PopupMenu(popupContext(), anchorView);
+        m.getMenu().add(0, 5, 0, R.string.calendar);
         if (cities.size() > 1) m.getMenu().add(0, 3, 0, R.string.planner);
         m.getMenu().add(0, 4, 1, R.string.reminders);
         if (!cities.isEmpty()) m.getMenu().add(0, 1, 2, R.string.edit_list);
@@ -792,6 +796,9 @@ public final class MainActivity extends Activity {
                     break;
                 case 4:
                     startActivity(new Intent(this, RemindersActivity.class));
+                    break;
+                case 5:
+                    startActivity(CalendarActivity.open(this, null));
                     break;
                 default:
                     startActivity(new Intent(this, SettingsActivity.class));
@@ -860,6 +867,7 @@ public final class MainActivity extends Activity {
         for (Row r : rows) r.setEditing(editMode);
         refresh();
         addBtn.setVisibility(editMode ? View.GONE : View.VISIBLE);
+        calBtn.setVisibility(editMode ? View.GONE : View.VISIBLE);
         menuBtn.setVisibility(editMode ? View.GONE : View.VISIBLE);
         doneBtn.setVisibility(editMode ? View.VISIBLE : View.GONE);
         title.setText(editMode ? R.string.edit_list : R.string.app_name);
