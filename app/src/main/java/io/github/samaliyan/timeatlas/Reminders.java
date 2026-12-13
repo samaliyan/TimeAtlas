@@ -15,7 +15,7 @@ import java.util.List;
 
 /**
  * Reminders at a time in another city: stored as exact moments and scheduled with AlarmManager.
- * Also the receiver that shows them, and the boot receiver that schedules everything again.
+ * Also the (not exported) receiver of those alarms and of the widgets' new-day redraw.
  */
 public final class Reminders extends BroadcastReceiver {
     private static final String ACTION = "io.github.samaliyan.timeatlas.REMINDER", EXTRA_ID = "id";
@@ -96,12 +96,6 @@ public final class Reminders extends BroadcastReceiver {
         if (DAY_ACTION.equals(a)) {
             WidgetProvider.updateAll(c);
             CityClockProvider.updateAll(c);          // both reschedule the next one
-            return;
-        }
-        if (Intent.ACTION_BOOT_COMPLETED.equals(a) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(a)) {
-            rescheduleAll(c);
-            WeatherJob.sync(c);
-            scheduleNewDay(c);
             return;
         }
         if (!ACTION.equals(a)) return;

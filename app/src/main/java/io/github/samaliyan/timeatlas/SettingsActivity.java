@@ -96,6 +96,7 @@ public final class SettingsActivity extends Activity {
             }
             choose(R.string.home_city, names, sel, i -> {
                 store.setHome(cities.get(i));
+                CityClockProvider.updateAll(this);
                 build();
             });
         });
@@ -138,6 +139,17 @@ public final class SettingsActivity extends Activity {
         section(R.string.section_widget);
         item(getString(R.string.widget_settings), getString(R.string.widget_settings_hint),
                 v -> startActivity(new Intent(this, WidgetConfigActivity.class)));
+        item(getString(R.string.city_widget_add), getString(R.string.city_widget_add_hint), v -> {
+            android.appwidget.AppWidgetManager awm = android.appwidget.AppWidgetManager.getInstance(this);
+            boolean ok = false;
+            try {
+                ok = awm != null && awm.isRequestPinAppWidgetSupported()
+                        && awm.requestPinAppWidget(new android.content.ComponentName(this, CityClockProvider.class), null, null);
+            } catch (RuntimeException e) {
+                ok = false;
+            }
+            if (!ok) Toast.makeText(this, R.string.widget_add_manual, Toast.LENGTH_LONG).show();
+        });
 
         section(R.string.section_updates);
         toggle(getString(R.string.auto_update), getString(R.string.auto_update_hint), store.autoUpdate(), store::setAutoUpdate);

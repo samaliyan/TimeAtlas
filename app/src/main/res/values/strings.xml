@@ -153,12 +153,10 @@
     <string name="save">Save</string>
     <string name="cancel">Cancel</string>
     <string name="persian_date">Persian date</string>
-    <string name="persian_date_hint">Shows the Persian (Jalali) date next to the date, in the app and on widgets.</string>
     <string name="persian_off">Off</string>
     <string name="persian_iran">Iran cities</string>
     <string name="persian_all">All cities</string>
     <string name="holiday_today">Holiday: %1$s</string>
-    <string name="holiday_on">%1$s: %2$s</string>
     <string name="weekend_today">Weekend</string>
     <string name="approximate">approx.</string>
     <string name="holiday_data">Holiday data</string>
@@ -209,7 +207,6 @@
     <string name="no_calendar">No calendar app found</string>
     <string name="no_reminders">No reminders</string>
     <string name="no_reminders_hint">Pick a time on the main screen, then tap the bell.</string>
-    <string name="delete">Delete</string>
     <string name="delete_reminder">Delete reminder %1$s</string>
     <string name="notifications_off">Notifications are off for TimeAtlas. Turn them on to get reminders and alerts.</string>
     <string name="open_settings">Open settings</string>
@@ -241,4 +238,6 @@
     <string name="city_widget_description">One city with an analog clock and weather</string>
     <string name="city_widget_title">City clock</string>
     <string name="city_widget_city">City</string>
+    <string name="city_widget_add">Add a city clock</string>
+    <string name="city_widget_add_hint">One city on your home screen, with an analog clock on Android 12 and later. Your home city first; touch and hold the widget to change it.</string>
 </resources>

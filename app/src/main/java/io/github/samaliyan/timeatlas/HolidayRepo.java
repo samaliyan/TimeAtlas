@@ -150,11 +150,16 @@ final class HolidayRepo {
         Long last = attempts.get(key);
         if (last != null && now - last < RETRY) return false;
         attempts.put(key, now);
+        // v3 first (it includes substitute days off); v4 when v3 fails or has nothing (v3 is being retired).
         String body = null;
         for (String url : new String[]{Holidays.v3Url(cc, year), Holidays.v4Url(cc, year)}) {
             try {
-                body = get(url);
-                if (body != null) break;
+                String b = get(url);
+                if (!b.isEmpty()) {
+                    body = b;
+                    break;
+                }
+                body = "";                        // "not covered" unless the other version has it
             } catch (IOException ignored) {
                 // try the other version
             }

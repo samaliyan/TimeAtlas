@@ -807,6 +807,7 @@ public final class MainActivity extends Activity {
                     home = row.city;
                     store.setHome(home);
                     refresh();
+                    CityClockProvider.updateAll(this);     // a city widget without its own city shows home
                     break;
                 case 2:
                     setEditMode(true);

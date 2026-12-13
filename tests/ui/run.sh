@@ -31,6 +31,12 @@ longpress() { local p; p=$(nfind "$1"); [ -n "$p" ] || { fail "cannot find '$1'"
 expect() { [ -n "$(nfind "$1" "${2:-}")" ] && log "ok: sees '$1'" || fail "expected '$1' on screen"; }
 expect_not() { [ -z "$(nfind "$1" "${2:-}")" ] && log "ok: no '$1'" || fail "did not expect '$1'"; }
 back() { adb shell input keyevent KEYCODE_BACK; sleep 0.8; }
+maybe_tap() { for l in "$@"; do p=$(nfind "$l"); if [ -n "$p" ]; then adb shell input tap $p; sleep 1; log "tapped optional '$l'"; return 0; fi; done; return 0; }
+# scroll_to LABEL [regex] → swipes up until the node is on screen (max 6 swipes)
+scroll_to() { for i in 1 2 3 4 5 6; do [ -n "$(nfind "$1" "${2:-}")" ] && return 0; adb shell input swipe 540 1700 540 900 400; sleep 0.7; done; fail "cannot scroll to '$1'"; return 1; }
+clear_field() { adb shell input keyevent KEYCODE_MOVE_END; for i in $(seq 1 30); do adb shell input keyevent KEYCODE_DEL; done; }
+JALALI='(Farvardin|Ordibehesht|Khordad|Tir|Mordad|Shahrivar|Mehr|Aban|Azar|Dey|Bahman|Esfand)'
+
 launch() { adb shell am start --activity-clear-top -n "$PKG/.MainActivity" > /dev/null; sleep 3; }   # back to the main screen (no -W: it can wait forever when the activity is only brought to front)
 
 log "API $API"
@@ -38,11 +44,14 @@ adb install -r "$APK" || { echo "install failed"; exit 1; }
 adb logcat -c
 adb shell settings put system time_12_24 24
 
-# 1. First start: default cities, live mode
+# 1. First start: default cities, live mode (Android 13+ asks once to allow notifications for alerts)
 launch
+[ "$API" -ge 33 ] && { shot 00_notification_permission 1; expect "Allow" "^(Allow|ALLOW)$"; }
+maybe_tap "Allow" "ALLOW"
 shot 01_main_first_start
 expect "Tehran"; expect "London"; expect "New York"; expect "Melbourne"
 expect "Now in Tehran" "^Now in Tehran"
+expect "Persian date on Tehran" "$JALALI"
 
 # 1b. Weather: loads from the 5 sources, shows on every row, opens the forecast
 for i in $(seq 1 20); do [ -n "$(nfind "temperature" '^-?[0-9]+°$')" ] && break; sleep 2; done
@@ -52,6 +61,8 @@ tap "weather" "^Weather in Melbourne"
 sleep 3
 shot 01c_weather_melbourne 1
 expect "Next 48 hours"
+expect "Sunrise"; expect "Sunset"; expect "Daylight"
+expect "sunrise time" '^Sunrise [0-9]{1,2}:[0-9]{2}$'
 adb shell input swipe 540 1900 540 500 500
 sleep 1
 adb shell input swipe 540 1900 540 500 500
@@ -127,10 +138,72 @@ shot 15_tokyo_removed
 expect_not "Tokyo"
 tap "Done"
 
+# 9b. Rename a city: the new name everywhere, the real name under it
+longpress "Melbourne"
+tap "Rename"
+clear_field
+adb shell input text Office
+shot 15b_rename_dialog 0.8
+tap_any "Save" "SAVE"
+shot 15c_renamed 1
+expect "Office"
+expect "real name under the label" "^Melbourne, Australia"
+
+# 9c. Working hours of a city
+longpress "Tehran"
+tap "Working hours"
+shot 15d_working_hours 1
+expect "Days off"; expect "Starts"; expect "Ends"
+tap_any "Save" "SAVE"
+
+# 9d. Meeting planner: shared hours, next day, use the time on the main screen
+tap "More options"
+tap "Meeting planner"
+shot 15e_planner 1.5
+expect "planner result" "^(Everyone is at work|No shared working hours)$"
+expect "Office"
+tap "Next day"
+shot 15f_planner_next_day 1
+tap "Office"                                   # tapping a city name opens its working hours
+expect "Working hours in Office"
+back
+tap "Use this time"
+shot 15g_planner_used 1.5
+expect "Converting from London"
+
+# 9e. Reminder at the chosen time (tomorrow), listed, then deleted
+tap "Add reminder"
+shot 15h_reminder_dialog 1
+expect "Notify me"; expect "Also add to my calendar"
+adb shell input text Call
+tap_any "Save" "SAVE"
+maybe_tap "Allow" "ALLOW"
+sleep 1
+tap "More options"
+tap "Reminders"
+shot 15i_reminders 1
+expect "Call"
+expect "reminder time" ' here'
+tap "Delete reminder Call"
+shot 15j_reminder_deleted 1
+expect "No reminders"
+back
+
 # 10. Settings and widget settings
 tap "More options"
 tap "Settings"
 shot 16_settings
+expect "Persian date"
+tap "Persian date"; tap "All cities"
+scroll_to "Clock changes"
+shot 16b_settings_alerts 1
+expect "Severe weather"
+scroll_to "Holiday data"
+tap "Holiday data"
+shot 16c_holiday_data 1
+expect "Nager.Date button" "(?i)^nager"
+back
+scroll_to "Widget cities and style"
 tap "Widget cities and style"
 shot 17_widget_settings 2
 tap "Dark"
@@ -155,6 +228,34 @@ else
   log "pin widget not supported by this launcher"
 fi
 
+# 10b. City clock widget: its settings screen, then placed on the home screen
+adb shell am start -n "$PKG/.CityClockConfigActivity" --ei appWidgetId 9999 > /dev/null; sleep 2
+shot 20c_city_widget_settings 1
+expect "City clock"
+tap "Dark"
+tap "Tehran"
+shot 20d_city_widget_tehran_dark 1
+tap "Done"
+launch
+tap "More options"; tap "Settings"
+scroll_to "Add a city clock"
+tap "Add a city clock"
+sleep 2
+shot 20e_pin_city_clock 1
+tap_any "Add automatically" "ADD AUTOMATICALLY" "Add to home screen" "ADD TO HOME SCREEN" "Add" "ADD"
+sleep 2
+adb shell input keyevent KEYCODE_HOME
+shot 20f_home_city_clock 3
+found=0
+for i in 1 2 3; do
+  dump
+  if grep -q 'id/city_name' "$OUT/.ui.xml"; then found=1; break; fi
+  adb shell input swipe 900 1200 150 1200 300; sleep 2
+done
+shot 20g_home_city_clock_found 1
+[ "$found" = 1 ] && log "ok: city clock widget is on the home screen" || fail "city clock widget not visible"
+launch
+
 # 11. 12-hour format and dark theme from the app settings
 launch
 tap "More options"; tap "Settings"
@@ -165,6 +266,7 @@ shot 21_settings_dark
 back
 shot 22_main_dark_12h 2
 expect "AM|PM" '(AM|PM)$'
+expect "Persian date on all cities (London)" "$JALALI"
 tap "weather" "^Weather in London"
 shot 22b_weather_dark_fahrenheit 2
 expect "wind in mph" 'mph'
@@ -184,6 +286,7 @@ sleep 1
 
 # 13. Update check button (the test build has a huge build number → "latest version" or "could not reach")
 tap "More options"; tap "Settings"
+scroll_to "Check for updates now"
 tap "Check for updates now"
 shot 25_update_check 0.6
 back
