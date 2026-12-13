@@ -166,6 +166,28 @@ def fixtures():
         time.sleep(1)
 
 
+def holidays():
+    """Probe Nager.Date v3 and v4 and record real answers for the unit tests."""
+    os.makedirs(os.path.join(OUT, "fixtures"), exist_ok=True)
+    out = []
+    for url, name in [("https://date.nager.at/api/v3/AvailableCountries", "nager_v3_countries.json"),
+                      ("https://date.nager.at/api/v3/PublicHolidays/2027/AU", "nager_v3_AU_2027.json"),
+                      ("https://date.nager.at/api/v3/PublicHolidays/2027/US", "nager_v3_US_2027.json"),
+                      ("https://date.nager.at/api/v3/PublicHolidays/2027/GB", "nager_v3_GB_2027.json"),
+                      ("https://nagerholidays.com/api/v4/Holidays/AU/2027", "nager_v4_AU_2027.json"),
+                      ("https://nagerholidays.com/api/v4/Holidays/US/2027", "nager_v4_US_2027.json"),
+                      ("https://nagerholidays.com/api/v4/AvailableCountries", "nager_v4_countries.json"),
+                      ("https://date.nager.at/api/v3/PublicHolidays/2027/IR", "nager_v3_IR_2027.json")]:
+        try:
+            body, headers = get(url, raw=True)
+            open(os.path.join(OUT, "fixtures", name), "wb").write(body)
+            out.append(f"OK {url} {len(body)} bytes, Cache-Control={headers.get('Cache-Control')}")
+        except Exception as e:
+            out.append(f"FAIL {url}: {e}")
+    open(os.path.join(OUT, "holidays.txt"), "w").write("\n".join(out) + "\n")
+    print("\n".join(out))
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     what = sys.argv[1] if len(sys.argv) > 1 else "all"
@@ -173,5 +195,7 @@ if __name__ == "__main__":
         probe()
     if what in ("all", "fixtures"):
         fixtures()
+    if what in ("all", "holidays"):
+        holidays()
     if what in ("all", "geocode"):
         geocode()
