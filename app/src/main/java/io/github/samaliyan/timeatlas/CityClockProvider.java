@@ -93,12 +93,13 @@ public final class CityClockProvider extends AppWidgetProvider {
             v.setString(R.id.city_time, "setTimeZone", city.zoneId);
             v.setCharSequence(R.id.city_time, "setFormat24Hour", f24);
             v.setCharSequence(R.id.city_time, "setFormat12Hour", f12);
+            boolean jal = s.showJalali(city);
+            CharSequence dayFmt = jal ? "d MMM" : "EEE d MMM";      // room for the Persian date
             v.setString(R.id.city_day, "setTimeZone", city.zoneId);
-            v.setCharSequence(R.id.city_day, "setFormat24Hour", "EEE d MMM");
-            v.setCharSequence(R.id.city_day, "setFormat12Hour", "EEE d MMM");
+            v.setCharSequence(R.id.city_day, "setFormat24Hour", dayFmt);
+            v.setCharSequence(R.id.city_day, "setFormat12Hour", dayFmt);
             if (analog) v.setString(R.id.city_analog, "setTimeZone", city.zoneId);
             LocalDate today = LocalDate.now(ZoneId.of(city.zoneId));
-            boolean jal = s.showJalali(city);
             v.setViewVisibility(R.id.city_jalali, jal ? View.VISIBLE : View.GONE);
             if (jal) v.setTextViewText(R.id.city_jalali, "· " + Calendars.jalaliLabel(today, false));
             Weather.Forecast f = s.weatherOn() && s.widgetWeather() ? WeatherRepo.get(c).forecastNow(city) : null;
