@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Clock face for the city widget: 12 hour marks (tinted by the widget style). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="200dp"
+    android:height="200dp"
+    android:viewportWidth="200"
+    android:viewportHeight="200">
+    <path
+        android:pathData="M100.00,14.00L100.00,4.00M145.00,22.06L148.00,16.86M177.94,55.00L183.14,52.00M186.00,100.00L196.00,100.00M177.94,145.00L183.14,148.00M145.00,177.94L148.00,183.14M100.00,186.00L100.00,196.00M55.00,177.94L52.00,183.14M22.06,145.00L16.86,148.00M14.00,100.00L4.00,100.00M22.06,55.00L16.86,52.00M55.00,22.06L52.00,16.86"
+        android:strokeWidth="5"
+        android:strokeColor="#FFF1F3F6"
+        android:strokeLineCap="round" />
+</vector>

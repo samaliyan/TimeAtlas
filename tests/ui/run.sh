@@ -244,7 +244,7 @@ for i in 1 2 3; do
 done
 shot 20e_home_city_clock_found 1
 [ "$found" = 1 ] && log "ok: city clock widget is on the home screen" || fail "city clock widget not visible"
-[ "$API" -ge 31 ] && { grep -q 'AnalogClock' "$OUT/.ui.xml" && log "ok: analog clock" || fail "no analog clock on Android 12+"; }
+[ "$API" -ge 31 ] && { grep -q 'id/city_analog' "$OUT/.ui.xml" && log "ok: analog clock" || fail "no analog clock on Android 12+"; }
 WID=$(adb shell dumpsys appwidget | tr -d '\r' | grep -B3 "CityClockProvider" | sed -n 's/.*id=\([0-9][0-9]*\).*/\1/p' | head -n1)
 log "city widget id: ${WID:-none}"
 if [ -n "$WID" ]; then

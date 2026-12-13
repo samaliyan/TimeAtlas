@@ -6,7 +6,6 @@ import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
-import android.content.res.ColorStateList;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
@@ -119,6 +118,14 @@ public final class CityClockProvider extends AppWidgetProvider {
         return v;
     }
 
+    @android.annotation.TargetApi(31)
+    private static void setClockIcons(RemoteViews v, int dial, int hour, int minute) {
+        String pkg = v.getPackage();
+        v.setIcon(R.id.city_analog, "setDial", android.graphics.drawable.Icon.createWithResource(pkg, dial));
+        v.setIcon(R.id.city_analog, "setHourHand", android.graphics.drawable.Icon.createWithResource(pkg, hour));
+        v.setIcon(R.id.city_analog, "setMinuteHand", android.graphics.drawable.Icon.createWithResource(pkg, minute));
+    }
+
     private static void applyStyle(RemoteViews v, int style, boolean analog) {
         int bg, text, sub;
         switch (style) {
@@ -128,16 +135,20 @@ public final class CityClockProvider extends AppWidgetProvider {
             default:
                 // "Auto": colours from resources follow the phone's dark mode (the widget is rebuilt on a style change)
                 v.setInt(android.R.id.background, "setBackgroundResource", R.drawable.widget_bg);
+                if (analog && Build.VERSION.SDK_INT >= 31) {
+                    setClockIcons(v, R.drawable.clock_dial, R.drawable.clock_hand_hour, R.drawable.clock_hand_minute);
+                }
                 return;
         }
         v.setInt(android.R.id.background, "setBackgroundResource", bg);
         for (int id : new int[]{R.id.city_name, R.id.city_time, R.id.city_temp, R.id.city_empty}) v.setTextColor(id, text);
         for (int id : new int[]{R.id.city_day, R.id.city_jalali}) v.setTextColor(id, sub);
         if (analog && Build.VERSION.SDK_INT >= 31) {
-            ColorStateList t = ColorStateList.valueOf(text);
-            v.setColorStateList(R.id.city_analog, "setDialTintList", t);
-            v.setColorStateList(R.id.city_analog, "setHourHandTintList", t);
-            v.setColorStateList(R.id.city_analog, "setMinuteHandTintList", t);
+            // Dial and hands in the style's colour (tinting is not applied by every launcher, so whole drawables).
+            boolean light = style == Store.WSTYLE_LIGHT;
+            setClockIcons(v, light ? R.drawable.clock_dial_black : R.drawable.clock_dial_white,
+                    light ? R.drawable.clock_hand_hour_black : R.drawable.clock_hand_hour_white,
+                    light ? R.drawable.clock_hand_minute_black : R.drawable.clock_hand_minute_white);
         }
     }
 }
