@@ -66,15 +66,12 @@ final class WidgetRenderer {
     static RemoteViews build(Context c, List<City> cities, int style, int timeFormat, float wDp, float hDp) {
         boolean grid = hDp < 100 && cities.size() > 1;
         RemoteViews v = new RemoteViews(c.getPackageName(), grid ? R.layout.widget_grid : R.layout.widget_list);
-        int capacity = grid ? clamp((int) ((wDp - 16) / 76), 1, 4) : clamp((int) ((hDp - 16) / 42), 1, 4);
+        Store store = new Store(c);
+        boolean weather = store.weatherOn() && store.widgetWeather(), imperial = store.imperial();
+        // A row is name + date on the left, time + weather under it on the right.
+        int capacity = grid ? clamp((int) ((wDp - 16) / 76), 1, 4) : clamp((int) ((hDp - 16) / (weather ? 46 : 42)), 1, 4);
         int n = Math.min(capacity, cities.size());
 
-        Store store = new Store(c);
-        boolean twelve = timeFormat == Store.FMT_12
-                || (timeFormat == Store.FMT_SYSTEM && !android.text.format.DateFormat.is24HourFormat(c));
-        // Rows need room for name + weather + time; "12:45 PM" is wider than "12:45".
-        boolean room = grid || wDp >= (twelve ? 290 : 230);
-        boolean weather = room && store.weatherOn() && store.widgetWeather(), imperial = store.imperial();
         long now = System.currentTimeMillis();
         String t24 = "HH:mm", t12 = "h:mm a";
         CharSequence f24 = timeFormat == Store.FMT_12 ? t12 : t24;

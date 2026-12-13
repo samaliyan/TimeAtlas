@@ -46,22 +46,40 @@
                 style="@style/WidgetDay" />
         </LinearLayout>
 
-        <ImageView
-            android:id="@+id/row1_wx"
-            android:layout_width="20dp"
-            android:layout_height="20dp"
-            android:layout_marginStart="6dp"
-            android:importantForAccessibility="no"
-            android:visibility="gone" />
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="end"
+            android:orientation="vertical">
 
-        <TextView
-            android:id="@+id/row1_temp"
-            style="@style/WidgetTemp"
-            android:visibility="gone" />
+            <TextClock
+                android:id="@+id/row1_time"
+                style="@style/WidgetTime"
+                android:includeFontPadding="false" />
 
-        <TextClock
-            android:id="@+id/row1_time"
-            style="@style/WidgetTime" />
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="end"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                tools:ignore="UseCompoundDrawables">
+
+                <ImageView
+                    android:id="@+id/row1_wx"
+                    android:layout_width="14dp"
+                    android:layout_height="14dp"
+                    android:importantForAccessibility="no"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/row1_temp"
+                    style="@style/WidgetTemp"
+                    android:layout_marginEnd="0dp"
+                    android:textSize="12sp"
+                    android:visibility="gone" />
+            </LinearLayout>
+        </LinearLayout>
     </LinearLayout>
 
     <LinearLayout
@@ -87,22 +105,40 @@
                 style="@style/WidgetDay" />
         </LinearLayout>
 
-        <ImageView
-            android:id="@+id/row2_wx"
-            android:layout_width="20dp"
-            android:layout_height="20dp"
-            android:layout_marginStart="6dp"
-            android:importantForAccessibility="no"
-            android:visibility="gone" />
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="end"
+            android:orientation="vertical">
 
-        <TextView
-            android:id="@+id/row2_temp"
-            style="@style/WidgetTemp"
-            android:visibility="gone" />
+            <TextClock
+                android:id="@+id/row2_time"
+                style="@style/WidgetTime"
+                android:includeFontPadding="false" />
 
-        <TextClock
-            android:id="@+id/row2_time"
-            style="@style/WidgetTime" />
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="end"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                tools:ignore="UseCompoundDrawables">
+
+                <ImageView
+                    android:id="@+id/row2_wx"
+                    android:layout_width="14dp"
+                    android:layout_height="14dp"
+                    android:importantForAccessibility="no"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/row2_temp"
+                    style="@style/WidgetTemp"
+                    android:layout_marginEnd="0dp"
+                    android:textSize="12sp"
+                    android:visibility="gone" />
+            </LinearLayout>
+        </LinearLayout>
     </LinearLayout>
 
     <LinearLayout
@@ -128,22 +164,40 @@
                 style="@style/WidgetDay" />
         </LinearLayout>
 
-        <ImageView
-            android:id="@+id/row3_wx"
-            android:layout_width="20dp"
-            android:layout_height="20dp"
-            android:layout_marginStart="6dp"
-            android:importantForAccessibility="no"
-            android:visibility="gone" />
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="end"
+            android:orientation="vertical">
 
-        <TextView
-            android:id="@+id/row3_temp"
-            style="@style/WidgetTemp"
-            android:visibility="gone" />
+            <TextClock
+                android:id="@+id/row3_time"
+                style="@style/WidgetTime"
+                android:includeFontPadding="false" />
 
-        <TextClock
-            android:id="@+id/row3_time"
-            style="@style/WidgetTime" />
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="end"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                tools:ignore="UseCompoundDrawables">
+
+                <ImageView
+                    android:id="@+id/row3_wx"
+                    android:layout_width="14dp"
+                    android:layout_height="14dp"
+                    android:importantForAccessibility="no"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/row3_temp"
+                    style="@style/WidgetTemp"
+                    android:layout_marginEnd="0dp"
+                    android:textSize="12sp"
+                    android:visibility="gone" />
+            </LinearLayout>
+        </LinearLayout>
     </LinearLayout>
 
     <LinearLayout
@@ -169,21 +223,39 @@
                 style="@style/WidgetDay" />
         </LinearLayout>
 
-        <ImageView
-            android:id="@+id/row4_wx"
-            android:layout_width="20dp"
-            android:layout_height="20dp"
-            android:layout_marginStart="6dp"
-            android:importantForAccessibility="no"
-            android:visibility="gone" />
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="end"
+            android:orientation="vertical">
 
-        <TextView
-            android:id="@+id/row4_temp"
-            style="@style/WidgetTemp"
-            android:visibility="gone" />
+            <TextClock
+                android:id="@+id/row4_time"
+                style="@style/WidgetTime"
+                android:includeFontPadding="false" />
 
-        <TextClock
-            android:id="@+id/row4_time"
-            style="@style/WidgetTime" />
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="end"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                tools:ignore="UseCompoundDrawables">
+
+                <ImageView
+                    android:id="@+id/row4_wx"
+                    android:layout_width="14dp"
+                    android:layout_height="14dp"
+                    android:importantForAccessibility="no"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/row4_temp"
+                    style="@style/WidgetTemp"
+                    android:layout_marginEnd="0dp"
+                    android:textSize="12sp"
+                    android:visibility="gone" />
+            </LinearLayout>
+        </LinearLayout>
     </LinearLayout>
 </LinearLayout>

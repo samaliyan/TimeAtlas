@@ -149,6 +149,7 @@ if [ -n "$(nfind "Add widget to home screen")" ]; then
     shot 20b_home_screen_widget_page2 2
   fi
   [ -n "$(nfind "London")" ] && log "ok: widget is on the home screen" || fail "widget not visible on the home screen"
+  expect "widget temperature" '^-?[0-9]+°$'
   launch
 else
   log "pin widget not supported by this launcher"
