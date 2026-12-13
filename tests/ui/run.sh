@@ -380,7 +380,7 @@ if [ -f old.apk ]; then
   adb shell appops set "$PKG" REQUEST_INSTALL_PACKAGES allow
   launch; sleep 6
   maybe_tap "Allow" "ALLOW"           # a fresh install asks for notifications first (Android 13+)
-  for i in $(seq 1 15); do [ -n "$(nfind "Update available")" ] && break; sleep 2; done   # the check runs in the background
+  for i in $(seq 1 20); do [ -n "$(nfind "Update available")" ] && break; sleep 2; done   # the check runs in the background
   shot 26_update_offered 1
   expect "Update available"
   tap_any "Update" "UPDATE"

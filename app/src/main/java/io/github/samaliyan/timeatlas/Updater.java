@@ -94,7 +94,7 @@ final class Updater {
         if (!silent) Toast.makeText(act, R.string.checking, Toast.LENGTH_SHORT).show();
         new Thread(() -> {
             try {
-                JSONObject j = new JSONObject(readText(API, silent ? 8000 : 15000));
+                JSONObject j = new JSONObject(readText(API, 20000));
                 String body = j.optString("body", "");
                 Matcher m = CODE.matcher(body);
                 int code = m.find() ? Integer.parseInt(m.group(1)) : 0;
