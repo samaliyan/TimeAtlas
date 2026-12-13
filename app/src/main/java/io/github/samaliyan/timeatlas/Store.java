@@ -45,7 +45,12 @@ final class Store {
         }
         List<City> list = CityCodec.decode(p.getString(K_CITIES, ""));
         List<City> ok = new ArrayList<>(list.size());
-        for (City c : list) if (Zones.exists(c.zoneId)) ok.add(c);      // a zone removed by a system update is skipped, not crashed on
+        CityDb db = Zones.db(app);
+        for (City c : list) {
+            if (!Zones.exists(c.zoneId)) continue;      // a zone removed by a system update is skipped, not crashed on
+            City known = db.byKey(c.key());
+            ok.add(known != null ? known : c);         // the catalogue entry carries the coordinates for the weather
+        }
         return ok;
     }
 
@@ -136,6 +141,35 @@ final class Store {
 
     void setWidgetStyle(int v) {
         p.edit().putInt(K_W_STYLE, v).apply();
+    }
+
+    // ------------------------------------------------------------------ weather
+
+    private static final String K_WX = "weather", K_IMPERIAL = "imperialUnits", K_W_WX = "widgetWeather";
+
+    boolean weatherOn() {
+        return p.getBoolean(K_WX, true);
+    }
+
+    void setWeatherOn(boolean v) {
+        p.edit().putBoolean(K_WX, v).apply();
+    }
+
+    /** °F, mph and inches. Default: only for phones set to the United States. */
+    boolean imperial() {
+        return p.getBoolean(K_IMPERIAL, "US".equals(java.util.Locale.getDefault().getCountry()));
+    }
+
+    void setImperial(boolean v) {
+        p.edit().putBoolean(K_IMPERIAL, v).apply();
+    }
+
+    boolean widgetWeather() {
+        return p.getBoolean(K_W_WX, true);
+    }
+
+    void setWidgetWeather(boolean v) {
+        p.edit().putBoolean(K_W_WX, v).apply();
     }
 
     // ------------------------------------------------------------------ updates

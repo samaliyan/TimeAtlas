@@ -107,6 +107,32 @@ public final class WidgetConfigActivity extends Activity {
         }
         c.addView(styleRow);
 
+        // Weather on the widget
+        if (store.weatherOn()) {
+            LinearLayout wrow = new LinearLayout(this);
+            wrow.setGravity(Gravity.CENTER_VERTICAL);
+            wrow.setBackground(ui.round(ui.surface, 20));
+            wrow.setPadding(ui.dp(16), ui.dp(4), ui.dp(8), ui.dp(4));
+            wrow.setMinimumHeight(ui.dp(56));
+            TextView wt = ui.line(16, ui.text, Ui.REGULAR);
+            wt.setText(R.string.widget_weather);
+            wrow.addView(wt, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            final CheckBox wcb = new CheckBox(this);
+            wcb.setChecked(store.widgetWeather());
+            int[][] st = {{android.R.attr.state_checked}, {}};
+            wcb.setButtonTintList(new ColorStateList(st, new int[]{ui.accent, ui.sub}));
+            wcb.setContentDescription(getString(R.string.widget_weather));
+            wcb.setOnCheckedChangeListener((b, on) -> {
+                store.setWidgetWeather(on);
+                WeatherJob.sync(this);
+                changed();
+            });
+            wrow.addView(wcb);
+            wrow.setOnClickListener(v -> wcb.toggle());
+            c.addView(label(R.string.widget_weather_title));
+            c.addView(wrow);
+        }
+
         // Cities
         c.addView(label(R.string.widget_cities));
         TextView hint = ui.text(13, ui.sub, Ui.REGULAR);

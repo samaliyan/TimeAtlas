@@ -8,6 +8,7 @@ A light, offline world clock for Android that answers the question most clock ap
 - **Correct on every date** — daylight-saving changes are taken from the phone's time-zone database for the exact date. If a chosen time does not exist (clocks jump forward) or happens twice (clocks go back), the app says so.
 - **Fast search, no internet needed** — 400+ cities plus every other time zone of the phone. Search by city, country (`usa`, `uk`), state (`california`) or abbreviation (`pst`, `cet`, `irst`).
 - **Widget** — up to 4 cities; rows when tall, columns when short and wide; Auto / Light / Dark / Clear styles. The times tick by themselves (no battery use).
+- **Weather, cross-checked** — every city shows the forecast for the moment you are looking at (now or any time up to 10 days ahead). Five independent forecasts (ECMWF, NOAA GFS, DWD ICON, UK Met Office, MET Norway) are compared: you see their middle value, a rain chance equal to the share of sources expecting rain, and a clear warning when they disagree. Tap it for 48 hours, 10 days and each source's own numbers.
 - **Share** the converted times as text, **12/24-hour** and **light/dark** theme, drag to reorder, long-press a city to make it home.
 - **Updates itself** from this repository's Releases (asks first; Android shows its own install confirmation).
 
@@ -36,6 +37,15 @@ There are no third-party libraries. Local builds are signed with the debug key; 
 | --- | --- |
 | Core logic (time math, DST, search, storage, share text) — 500 checks | `bash tests/run_core.sh` (runs on every build) |
 | Full app on Android 8.0 and Android 14 emulators: every screen, widget on the home screen, in-app update from GitHub; screenshots go to the `ui-results-26` / `ui-results-34` branches | *Actions → UI test (emulator) → Run workflow* |
+
+## Weather data
+
+Forecasts: [Open-Meteo.com](https://open-meteo.com/) (ECMWF IFS, NOAA GFS, DWD ICON, UK Met Office models) and
+[MET Norway](https://api.met.no/) Locationforecast, both under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Only city coordinates are sent. Open-Meteo is asked at most once an hour (all cities in one request); MET Norway
+only after its `Expires` time, with `If-Modified-Since` and an identifying User-Agent, as its terms require.
+City coordinates were found with Open-Meteo's geocoding and accepted only when the country and the time zone
+matched (`tools/weather_data.py`).
 
 ## Releases
 

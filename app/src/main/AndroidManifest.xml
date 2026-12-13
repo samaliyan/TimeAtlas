@@ -2,8 +2,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Only for checking and downloading updates from GitHub Releases. -->
+    <!-- Weather forecasts, and checking/downloading updates from GitHub Releases. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Keeps the hourly widget weather refresh scheduled after the phone restarts. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!-- The interface is English, so it stays left-to-right even when the phone uses a right-to-left language. -->
@@ -35,6 +37,15 @@
         <activity
             android:name=".SettingsActivity"
             android:exported="false" />
+
+        <activity
+            android:name=".WeatherActivity"
+            android:exported="false" />
+
+        <service
+            android:name=".WeatherJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <!-- Exported because the launcher opens it when a widget is placed or reconfigured. -->
         <activity

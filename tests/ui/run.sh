@@ -44,6 +44,24 @@ shot 01_main_first_start
 expect "Tehran"; expect "London"; expect "New York"; expect "Melbourne"
 expect "Now in Tehran" "^Now in Tehran"
 
+# 1b. Weather: loads from the 5 sources, shows on every row, opens the forecast
+for i in $(seq 1 20); do [ -n "$(nfind "temperature" '^-?[0-9]+°$')" ] && break; sleep 2; done
+shot 01b_main_weather 1
+expect "temperature" '^-?[0-9]+°$'
+tap "weather" "^Weather in Melbourne"
+sleep 3
+shot 01c_weather_melbourne 1
+expect "Next 48 hours"
+adb shell input swipe 540 1900 540 500 500
+sleep 1
+adb shell input swipe 540 1900 540 500 500
+shot 01d_weather_sources 1
+expect "Sources at this hour"
+for src in "ECMWF" "NOAA GFS" "DWD ICON" "UK Met Office" "MET Norway"; do expect "$src"; done
+expect_not "Not reachable"
+expect_not "No data for this time"
+back
+
 # 2. Drag the ruler: switches to a chosen time
 R=$(nfind "Time ruler" "^Time ruler")
 if [ -n "$R" ]; then set -- $R; adb shell input swipe $(( $1 + 300 )) $2 $(( $1 - 300 )) $2 700; else fail "ruler not found"; fi
@@ -61,6 +79,10 @@ shot 04_time_picker
 tap_any "OK" "Ok" "ok"
 shot 05_from_melbourne
 expect "Converting from Melbourne"
+tap "weather" "^Weather in New York"
+shot 05b_weather_at_chosen_time 2
+expect "date and time" '^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) [0-9]+ [A-Z][a-z]{2}, '
+back
 
 # 5. Date picker
 tap "date" "^Change date"
@@ -136,10 +158,15 @@ launch
 tap "More options"; tap "Settings"
 tap "Time format"; tap "12-hour"
 tap "Theme"; tap "Dark"
+tap "Units"; tap "°F, mph, inches"
 shot 21_settings_dark
 back
 shot 22_main_dark_12h 2
 expect "AM|PM" '(AM|PM)$'
+tap "weather" "^Weather in London"
+shot 22b_weather_dark_fahrenheit 2
+expect "wind in mph" 'mph'
+back
 
 # 12. Large text, landscape, phone dark mode with "phone setting"
 adb shell settings put system font_scale 1.3

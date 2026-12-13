@@ -5,6 +5,7 @@ import android.graphics.ColorFilter;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PixelFormat;
+import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
 
 /**
@@ -14,7 +15,7 @@ import android.graphics.drawable.Drawable;
 final class Icons {
     private Icons() { }
 
-    enum Kind { PLUS, MORE, BACK, SHARE, DRAG, REMOVE, HOME, SUN, MOON, CHECK, CLOSE, SEARCH, CHEVRON_DOWN }
+    enum Kind { PLUS, MORE, BACK, SHARE, DRAG, REMOVE, HOME, SUN, MOON, CHECK, CLOSE, SEARCH, CHEVRON_DOWN, REFRESH }
 
     static Drawable of(Kind kind, int color) {
         return new IconDrawable(kind, color);
@@ -27,6 +28,7 @@ final class Icons {
         private final Path path = new Path();
         private final Paint white = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Path cut = new Path();
+        private final RectF r = new RectF();
 
         IconDrawable(Kind kind, int color) {
             this.kind = kind;
@@ -123,6 +125,14 @@ final class Icons {
                 case SEARCH:
                     c.drawCircle(10.5f, 10.5f, 6, stroke);
                     line(c, 15, 15, 20, 20);
+                    break;
+                case REFRESH:
+                    r.set(5, 5, 19, 19);
+                    c.drawArc(r, -60, 300, false, stroke);
+                    path.moveTo(15.5f, 2.8f);
+                    path.lineTo(15.8f, 6.9f);
+                    path.lineTo(11.8f, 7.6f);
+                    c.drawPath(path, stroke);
                     break;
                 case CHEVRON_DOWN:
                     path.moveTo(7, 10);

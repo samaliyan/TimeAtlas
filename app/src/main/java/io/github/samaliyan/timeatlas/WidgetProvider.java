@@ -11,6 +11,20 @@ public final class WidgetProvider extends AppWidgetProvider {
 
     @Override public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
         for (int id : ids) update(c, m, id);
+        WeatherJob.sync(c);
+    }
+
+    @Override public void onEnabled(Context c) {
+        WeatherJob.sync(c);
+    }
+
+    @Override public void onDisabled(Context c) {
+        WeatherJob.sync(c);
+    }
+
+    static boolean hasWidgets(Context c) {
+        AppWidgetManager m = AppWidgetManager.getInstance(c);
+        return m != null && m.getAppWidgetIds(new ComponentName(c, WidgetProvider.class)).length > 0;
     }
 
     @Override public void onAppWidgetOptionsChanged(Context c, AppWidgetManager m, int id, Bundle newOptions) {

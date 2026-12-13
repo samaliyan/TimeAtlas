@@ -100,6 +100,19 @@ public final class SettingsActivity extends Activity {
             });
         });
 
+        section(R.string.section_weather);
+        toggle(getString(R.string.weather_show), getString(R.string.weather_show_hint), store.weatherOn(), on -> {
+            store.setWeatherOn(on);
+            WidgetProvider.updateAll(this);
+            WeatherJob.sync(this);
+        });
+        String[] units = {getString(R.string.units_metric), getString(R.string.units_imperial)};
+        item(getString(R.string.units), units[store.imperial() ? 1 : 0], v -> choose(R.string.units, units, store.imperial() ? 1 : 0, i -> {
+            store.setImperial(i == 1);
+            WidgetProvider.updateAll(this);
+            build();
+        }));
+
         section(R.string.section_widget);
         item(getString(R.string.widget_settings), getString(R.string.widget_settings_hint),
                 v -> startActivity(new Intent(this, WidgetConfigActivity.class)));
@@ -110,13 +123,23 @@ public final class SettingsActivity extends Activity {
                 v -> updater.check(false));
 
         section(R.string.section_about);
-        item(getString(R.string.source_code), Updater.REPO_URL.replace("https://", ""), v -> {
-            try {
-                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(Updater.REPO_URL)));
-            } catch (Exception e) {
-                Toast.makeText(this, R.string.no_browser, Toast.LENGTH_SHORT).show();
-            }
-        });
+        item(getString(R.string.weather_data), getString(R.string.weather_data_hint), v ->
+                new AlertDialog.Builder(this, ui.dialogTheme())
+                        .setTitle(R.string.weather_data)
+                        .setMessage(R.string.weather_data_long)
+                        .setPositiveButton("Open-Meteo", (d, w) -> open("https://open-meteo.com/"))
+                        .setNeutralButton("MET Norway", (d, w) -> open("https://api.met.no/"))
+                        .setNegativeButton(android.R.string.ok, null)
+                        .show());
+        item(getString(R.string.source_code), Updater.REPO_URL.replace("https://", ""), v -> open(Updater.REPO_URL));
+    }
+
+    private void open(String url) {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+        } catch (Exception e) {
+            Toast.makeText(this, R.string.no_browser, Toast.LENGTH_SHORT).show();
+        }
     }
 
     // ------------------------------------------------------------------ building blocks

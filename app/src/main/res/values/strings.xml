@@ -62,6 +62,47 @@
     <string name="source_code">Source code</string>
     <string name="no_browser">No browser found</string>
 
+    <!-- Weather -->
+    <string name="section_weather">Weather</string>
+    <string name="weather_show">Show weather</string>
+    <string name="weather_show_hint">Forecast checked across 5 sources</string>
+    <string name="units">Units</string>
+    <string name="units_metric">°C, km/h, mm</string>
+    <string name="units_imperial">°F, mph, inches</string>
+    <string name="weather_data">Weather data</string>
+    <string name="weather_data_hint">Open-Meteo and MET Norway, CC BY 4.0</string>
+    <string name="weather_data_long">Forecasts come from five independent models: ECMWF, NOAA GFS, DWD ICON and UK Met Office (through Open-Meteo.com) and MET Norway (api.met.no). Both services publish under the Creative Commons Attribution 4.0 licence.\n\nTimeAtlas shows the middle value of the sources, the condition most of them agree on, and a rain chance equal to the share of sources that expect rain or snow. Only city coordinates are sent; nothing about you.</string>
+    <string name="weather_in">Weather in %1$s</string>
+    <string name="weather_forecast">Weather forecast</string>
+    <string name="weather_refresh">Refresh forecast</string>
+    <string name="weather_loading">Getting the forecast…</string>
+    <string name="weather_loading_short">Loading…</string>
+    <string name="weather_no_location">The location of this time zone is not known, so there is no forecast for it.</string>
+    <string name="weather_unavailable">The forecast could not be loaded. Check your internet connection and tap refresh.</string>
+    <string name="weather_now_at">Now · %1$s</string>
+    <string name="weather_out_of_range">No forecast for this time. Forecasts reach about 10 days ahead.</string>
+    <string name="weather_high_low">High %1$s · Low %2$s</string>
+    <string name="weather_facts">Rain chance %1$s · %2$s\nWind %3$s · Humidity %4$s</string>
+    <string name="weather_rain_chance">rain chance %1$d%%</string>
+    <string name="agree_high">%1$d sources agree</string>
+    <string name="agree_medium">%1$d sources mostly agree (within about %2$d°)</string>
+    <string name="agree_low">%1$d sources disagree. The forecast is uncertain.</string>
+    <string name="agree_low_short">sources disagree</string>
+    <string name="agree_single">Only one source is available right now</string>
+    <string name="weather_hours">Next 48 hours</string>
+    <string name="weather_days">10 days</string>
+    <string name="weather_days_note">Rain chance is the share of sources that expect rain or snow. A red dot marks days where the sources disagree.</string>
+    <string name="weather_sources">Sources at this hour</string>
+    <string name="source_unreachable">Not reachable</string>
+    <string name="source_no_data">No data for this time</string>
+    <string name="weather_updated">Updated %1$s (%2$s)</string>
+    <string name="just_now">just now</string>
+    <string name="minutes_ago">%1$d min ago</string>
+    <string name="hours_ago">%1$d h ago</string>
+    <string name="weather_attribution">Weather data: Open-Meteo.com (ECMWF, NOAA, DWD, UK Met Office) and MET Norway, licensed CC BY 4.0.</string>
+    <string name="widget_weather_title">Weather</string>
+    <string name="widget_weather">Show weather on the widget</string>
+
     <!-- Updates -->
     <string name="checking">Checking for updates…</string>
     <string name="up_to_date">You have the latest version</string>

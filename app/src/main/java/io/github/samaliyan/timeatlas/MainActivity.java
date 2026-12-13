@@ -44,7 +44,9 @@ public final class MainActivity extends Activity {
 
     private Store store;
     private Ui ui;
-    private boolean uiDark, h24;
+    private boolean uiDark, h24, weatherOn, imperial;
+    private WeatherRepo wxRepo;
+    private final WeatherRepo.Listener wxListener = this::refresh;
 
     private final List<City> cities = new ArrayList<>();
     private City home;
@@ -86,6 +88,7 @@ public final class MainActivity extends Activity {
         }
         setContentView(buildLayout());
         updater = new Updater(this, ui);
+        wxRepo = WeatherRepo.get(this);
         if (saved == null && store.autoUpdate() && System.currentTimeMillis() - store.lastUpdateCheck() > 60 * 60_000L) {
             updater.check(true);
         }
@@ -99,7 +102,12 @@ public final class MainActivity extends Activity {
             return;
         }
         h24 = store.use24h();
+        weatherOn = store.weatherOn();
+        imperial = store.imperial();
+        wxRepo.addListener(wxListener);
         reload();
+        if (weatherOn) wxRepo.refresh(cities, false);
+        WeatherJob.sync(this);
         if (!receiverOn) {
             IntentFilter f = new IntentFilter(Intent.ACTION_TIME_TICK);
             f.addAction(Intent.ACTION_TIME_CHANGED);
@@ -116,6 +124,7 @@ public final class MainActivity extends Activity {
             unregisterReceiver(clockReceiver);
             receiverOn = false;
         }
+        wxRepo.removeListener(wxListener);
     }
 
     @Override protected void onDestroy() {
@@ -282,8 +291,12 @@ public final class MainActivity extends Activity {
         final TextView name, sub, time, day;
         final ImageView dayIcon, handle;
         final ImageButton remove;
-        final LinearLayout right;
+        final LinearLayout right, wx;
+        final ImageView wxIcon;
+        final TextView wxTemp;
         Boolean shownHighlight, shownDay;      // avoids rebuilding drawables on every frame of a ruler drag
+        int shownWx;
+        WeatherRepo.Place place;               // resolved once; null until the city has coordinates
 
         @SuppressLint("ClickableViewAccessibility")   // reordering is also in the row menu (Move up / Move down)
         Row(City c) {
@@ -312,6 +325,25 @@ public final class MainActivity extends Activity {
             slp.topMargin = ui.dp(6);
             left.addView(sub, slp);
             root.addView(left, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+
+            // Weather at the shown moment: icon above temperature; opens the forecast.
+            wx = new LinearLayout(MainActivity.this);
+            wx.setOrientation(LinearLayout.VERTICAL);
+            wx.setGravity(Gravity.CENTER_HORIZONTAL);
+            wx.setPadding(ui.dp(6), ui.dp(4), ui.dp(6), ui.dp(4));
+            wx.setBackground(ui.ripple(null, 0));
+            wx.setOnClickListener(v -> openWeather(city));
+            wxIcon = new ImageView(MainActivity.this);
+            wx.addView(wxIcon, new LinearLayout.LayoutParams(ui.dp(28), ui.dp(28)));
+            wxTemp = ui.line(14, ui.text, Ui.REGULAR);
+            Ui.tabular(wxTemp);
+            LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            tlp.topMargin = ui.dp(2);
+            wx.addView(wxTemp, tlp);
+            wx.setVisibility(View.GONE);
+            LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            wlp.leftMargin = ui.dp(6);
+            root.addView(wx, wlp);
 
             right = new LinearLayout(MainActivity.this);
             right.setOrientation(LinearLayout.VERTICAL);
@@ -359,6 +391,7 @@ public final class MainActivity extends Activity {
             remove.setVisibility(e ? View.VISIBLE : View.GONE);
             handle.setVisibility(e ? View.VISIBLE : View.GONE);
             right.setVisibility(e ? View.GONE : View.VISIBLE);
+            if (e) wx.setVisibility(View.GONE);
             root.setClickable(!e);
             root.setLongClickable(!e);
         }
@@ -411,6 +444,28 @@ public final class MainActivity extends Activity {
                 sb.append(TimeMath.diffLabel(TimeMath.diffSeconds(homeZone, z, at)));
             }
             r.sub.setText(sb);
+            Weather.Hour wh = null;
+            if (weatherOn && !editMode) {
+                if (r.place == null) r.place = wxRepo.place(r.city);
+                Weather.Forecast f = r.place != null ? r.place.forecast : null;
+                if (f != null) wh = f.at(at.toEpochMilli());
+            }
+            String wxText = "";
+            if (wh != null) {
+                int res = WeatherIcons.of(wh.sky, wh.day);
+                if (res != r.shownWx) {
+                    r.shownWx = res;
+                    r.wxIcon.setImageResource(res);
+                }
+                r.wxTemp.setText(Weather.temp(wh.temp, imperial));
+                wxText = wh.label() + " " + Weather.temp(wh.temp, imperial);
+                r.wx.setContentDescription(getString(R.string.weather_in, r.city.name) + ": " + wxText);
+                r.wx.setVisibility(View.VISIBLE);
+                r.dayIcon.setVisibility(View.GONE);          // the weather icon already shows day or night
+            } else {
+                r.wx.setVisibility(View.GONE);
+                r.dayIcon.setVisibility(View.VISIBLE);
+            }
             int hour = t.getHour();
             boolean day = hour >= 6 && hour < 18;
             if (r.shownDay == null || r.shownDay != day) {
@@ -423,7 +478,8 @@ public final class MainActivity extends Activity {
                 r.shownHighlight = highlighted;
                 r.root.setBackground(ui.ripple(highlighted ? ui.outline(ui.accentSoft, ui.accent, 20) : ui.round(ui.surface, 20), 20));
             }
-            r.root.setContentDescription(r.city.name + ", " + TimeMath.time(t, h24) + ", " + dayText + ", " + sb);
+            r.root.setContentDescription(r.city.name + ", " + TimeMath.time(t, h24) + ", " + dayText + ", " + sb
+                    + (wxText.isEmpty() ? "" : ", " + wxText));
         }
 
         ZoneId az = ZoneId.of(anchor != null ? anchor.zoneId : homeZone.getId());
@@ -486,6 +542,14 @@ public final class MainActivity extends Activity {
         ruler.setTime(customMs);
     }
 
+    /** Forecast screen for a city, at the moment currently shown (live or chosen). */
+    private void openWeather(City c) {
+        Intent i = new Intent(this, WeatherActivity.class)
+                .putExtra(WeatherActivity.EXTRA_CITY, c.key())
+                .putExtra(WeatherActivity.EXTRA_TIME, customMs);
+        startActivity(i);
+    }
+
     private void goLive() {
         customMs = -1;
         anchorKey = null;
@@ -529,6 +593,7 @@ public final class MainActivity extends Activity {
         if (idx > 0) m.getMenu().add(0, 4, 1, R.string.move_up);
         if (idx >= 0 && idx < cities.size() - 1) m.getMenu().add(0, 5, 2, R.string.move_down);
         m.getMenu().add(0, 2, 3, R.string.edit_list);
+        if (weatherOn && row.place != null) m.getMenu().add(0, 6, 3, R.string.weather_forecast);
         m.getMenu().add(0, 3, 4, R.string.remove);
         m.setOnMenuItemClickListener(item -> {
             switch (item.getItemId()) {
@@ -543,6 +608,9 @@ public final class MainActivity extends Activity {
                 case 4:
                 case 5:
                     move(row.city, item.getItemId() == 4 ? -1 : 1);
+                    break;
+                case 6:
+                    openWeather(row.city);
                     break;
                 default:
                     removeCity(row.city);

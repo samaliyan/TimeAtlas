@@ -46,6 +46,19 @@
                 style="@style/WidgetDay" />
         </LinearLayout>
 
+        <ImageView
+            android:id="@+id/row1_wx"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:layout_marginStart="6dp"
+            android:importantForAccessibility="no"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/row1_temp"
+            style="@style/WidgetTemp"
+            android:visibility="gone" />
+
         <TextClock
             android:id="@+id/row1_time"
             style="@style/WidgetTime" />
@@ -73,6 +86,19 @@
                 android:id="@+id/row2_day"
                 style="@style/WidgetDay" />
         </LinearLayout>
+
+        <ImageView
+            android:id="@+id/row2_wx"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:layout_marginStart="6dp"
+            android:importantForAccessibility="no"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/row2_temp"
+            style="@style/WidgetTemp"
+            android:visibility="gone" />
 
         <TextClock
             android:id="@+id/row2_time"
@@ -102,6 +128,19 @@
                 style="@style/WidgetDay" />
         </LinearLayout>
 
+        <ImageView
+            android:id="@+id/row3_wx"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:layout_marginStart="6dp"
+            android:importantForAccessibility="no"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/row3_temp"
+            style="@style/WidgetTemp"
+            android:visibility="gone" />
+
         <TextClock
             android:id="@+id/row3_time"
             style="@style/WidgetTime" />
@@ -129,6 +168,19 @@
                 android:id="@+id/row4_day"
                 style="@style/WidgetDay" />
         </LinearLayout>
+
+        <ImageView
+            android:id="@+id/row4_wx"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:layout_marginStart="6dp"
+            android:importantForAccessibility="no"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/row4_temp"
+            style="@style/WidgetTemp"
+            android:visibility="gone" />
 
         <TextClock
             android:id="@+id/row4_time"

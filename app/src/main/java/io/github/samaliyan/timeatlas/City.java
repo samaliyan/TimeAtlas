@@ -17,8 +17,14 @@ public final class City {
     public final String aliases;
     /** True for entries generated from the raw time-zone list rather than the curated city list. */
     public final boolean isZoneOnly;
+    /** Coordinates for the weather forecast; NaN when not known (resolved later if needed). */
+    public final double lat, lon;
 
     public City(String name, String countryCode, String zoneId, String aliases, boolean isZoneOnly) {
+        this(name, countryCode, zoneId, aliases, isZoneOnly, Double.NaN, Double.NaN);
+    }
+
+    public City(String name, String countryCode, String zoneId, String aliases, boolean isZoneOnly, double lat, double lon) {
         if (name == null || name.trim().isEmpty()) throw new IllegalArgumentException("name");
         if (zoneId == null || zoneId.trim().isEmpty()) throw new IllegalArgumentException("zoneId");
         this.name = name.trim();
@@ -26,6 +32,13 @@ public final class City {
         this.zoneId = zoneId.trim();
         this.aliases = aliases == null ? "" : aliases.trim().toLowerCase(Locale.ROOT);
         this.isZoneOnly = isZoneOnly;
+        boolean ok = lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180;
+        this.lat = ok ? lat : Double.NaN;
+        this.lon = ok ? lon : Double.NaN;
+    }
+
+    public boolean hasCoords() {
+        return !Double.isNaN(lat);
     }
 
     public City(String name, String countryCode, String zoneId) {

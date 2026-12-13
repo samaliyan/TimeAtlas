@@ -28,6 +28,8 @@ final class WidgetRenderer {
     private static final int[] NAME = {R.id.row1_name, R.id.row2_name, R.id.row3_name, R.id.row4_name};
     private static final int[] DAY = {R.id.row1_day, R.id.row2_day, R.id.row3_day, R.id.row4_day};
     private static final int[] TIME = {R.id.row1_time, R.id.row2_time, R.id.row3_time, R.id.row4_time};
+    private static final int[] WX = {R.id.row1_wx, R.id.row2_wx, R.id.row3_wx, R.id.row4_wx};
+    private static final int[] TEMP = {R.id.row1_temp, R.id.row2_temp, R.id.row3_temp, R.id.row4_temp};
 
     private static final float DEFAULT_W = 260, DEFAULT_H = 180;
 
@@ -67,6 +69,13 @@ final class WidgetRenderer {
         int capacity = grid ? clamp((int) ((wDp - 16) / 76), 1, 4) : clamp((int) ((hDp - 16) / 42), 1, 4);
         int n = Math.min(capacity, cities.size());
 
+        Store store = new Store(c);
+        boolean twelve = timeFormat == Store.FMT_12
+                || (timeFormat == Store.FMT_SYSTEM && !android.text.format.DateFormat.is24HourFormat(c));
+        // Rows need room for name + weather + time; "12:45 PM" is wider than "12:45".
+        boolean room = grid || wDp >= (twelve ? 290 : 230);
+        boolean weather = room && store.weatherOn() && store.widgetWeather(), imperial = store.imperial();
+        long now = System.currentTimeMillis();
         String t24 = "HH:mm", t12 = "h:mm a";
         CharSequence f24 = timeFormat == Store.FMT_12 ? t12 : t24;
         CharSequence f12 = timeFormat == Store.FMT_24 ? t24 : t12;   // phone setting: TextClock picks itself
@@ -82,6 +91,18 @@ final class WidgetRenderer {
                 v.setString(DAY[i], "setTimeZone", city.zoneId);
                 v.setCharSequence(DAY[i], "setFormat24Hour", "EEE d MMM");
                 v.setCharSequence(DAY[i], "setFormat12Hour", "EEE d MMM");
+                // Weather for the current hour (the hourly background job redraws the widget).
+                Weather.Forecast f = weather ? WeatherRepo.get(c).forecastNow(city) : null;
+                Weather.Hour h = f != null ? f.at(now) : null;
+                if (h != null) {
+                    v.setImageViewResource(WX[i], WeatherIcons.of(h.sky, h.day));
+                    v.setTextViewText(TEMP[i], Weather.temp(h.temp, imperial));
+                    v.setContentDescription(TEMP[i], h.label() + " " + Weather.temp(h.temp, imperial));
+                }
+                int wv = h != null ? View.VISIBLE : View.GONE;
+                v.setViewVisibility(WX[i], wv);
+                v.setViewVisibility(TEMP[i], wv);
+                if (grid) v.setViewVisibility(DAY[i], h != null ? View.GONE : View.VISIBLE);   // little room in columns
             } else {
                 v.setViewVisibility(ROW[i], View.GONE);
             }
@@ -116,6 +137,7 @@ final class WidgetRenderer {
             v.setTextColor(NAME[i], text);
             v.setTextColor(TIME[i], text);
             v.setTextColor(DAY[i], sub);
+            v.setTextColor(TEMP[i], text);
         }
         v.setTextColor(R.id.widget_empty, text);
     }

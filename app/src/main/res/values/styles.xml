@@ -51,6 +51,16 @@
         <item name="android:fontFeatureSettings">tnum</item>
         <item name="android:textColor">@color/widget_text</item>
     </style>
+    <style name="WidgetTemp">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginStart">3dp</item>
+        <item name="android:layout_marginEnd">4dp</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:fontFeatureSettings">tnum</item>
+        <item name="android:textColor">@color/widget_text</item>
+    </style>
     <style name="WidgetTimeGrid">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">30dp</item>

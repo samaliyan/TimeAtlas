@@ -52,6 +52,25 @@ public final class CoreTest {
             }
         }
         check(badZones.isEmpty(), "all curated zone IDs exist " + badZones);
+        // Coordinates (for the weather): every real place has them, and the longitude fits the zone's
+        // standard offset (sun time vs clock time within 3 h) - catches swapped or sign-flipped values.
+        List<String> noCoords = new ArrayList<>(), farOff = new ArrayList<>();
+        for (City c : list) {
+            if (c.countryCode.isEmpty()) {
+                check(!c.hasCoords(), "UTC has no location");
+                continue;
+            }
+            if (!c.hasCoords()) {
+                noCoords.add(c.name);
+                continue;
+            }
+            double zoneHours = ZoneId.of(c.zoneId).getRules().getStandardOffset(Instant.parse("2026-01-15T00:00:00Z")).getTotalSeconds() / 3600.0;
+            double diff = Math.abs(((c.lon / 15.0 - zoneHours) % 24 + 36) % 24 - 12);
+            if (diff > 3.0) farOff.add(c.name + " (" + c.lat + "," + c.lon + ")");
+            if (Math.abs(c.lat) > 80) farOff.add(c.name + " latitude");
+        }
+        check(noCoords.isEmpty(), "every city has coordinates " + noCoords);
+        check(farOff.isEmpty(), "coordinates fit the time zones " + farOff);
         check(badCountry.isEmpty(), "all country codes have an English name " + badCountry);
         // Zones that are too new for old Android versions must not be used.
         for (City c : list) {

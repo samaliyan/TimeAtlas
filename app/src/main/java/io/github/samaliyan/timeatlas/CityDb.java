@@ -46,12 +46,14 @@ public final class CityDb {
     private final Map<City, String> haystackName = new HashMap<>();
     private final Map<City, String> haystackOther = new HashMap<>();
     private final Map<City, Integer> order = new HashMap<>();
+    private final Map<String, City> byKey = new HashMap<>();
 
     private CityDb(List<City> list) {
         all = Collections.unmodifiableList(list);
         for (int i = 0; i < list.size(); i++) {
             City c = list.get(i);
             order.put(c, i);
+            byKey.put(c.key(), c);
             haystackName.put(c, normalize(c.name));
             String extra = c.aliases.replace(',', ' ') + " " + c.countryName() + " " + c.countryCode + " "
                     + nz(COUNTRY_ALIASES.get(c.countryCode)) + " " + c.zoneId.replace('/', ' ').replace('_', ' ');
@@ -83,8 +85,15 @@ public final class CityDb {
         List<City> out = new ArrayList<>(entries.length);
         for (String e : entries) {
             String[] p = e.split("\\|", -1);
-            if (p.length < 3 || p.length > 4) throw new IllegalArgumentException("Bad city entry: " + e);
-            out.add(new City(p[0], p[1], p[2], p.length == 4 ? p[3] : "", false));
+            if (p.length < 3 || p.length > 5) throw new IllegalArgumentException("Bad city entry: " + e);
+            double lat = Double.NaN, lon = Double.NaN;
+            if (p.length == 5 && !p[4].isEmpty()) {
+                String[] ll = p[4].split(",");
+                if (ll.length != 2) throw new IllegalArgumentException("Bad coordinates: " + e);
+                lat = Double.parseDouble(ll[0]);
+                lon = Double.parseDouble(ll[1]);
+            }
+            out.add(new City(p[0], p[1], p[2], p.length >= 4 ? p[3] : "", false, lat, lon));
         }
         return out;
     }
@@ -102,8 +111,7 @@ public final class CityDb {
 
     /** Finds a city by its storage key, or null. */
     public City byKey(String key) {
-        for (City c : all) if (c.key().equals(key)) return c;
-        return null;
+        return byKey.get(key);
     }
 
     /** The first curated city in the given zone, or null. */
