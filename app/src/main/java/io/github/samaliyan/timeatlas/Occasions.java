@@ -139,8 +139,10 @@ public final class Occasions {
                 return r.day >= 1 && r.day <= len ? Calendars.fromJalali(jy, r.month, r.day) : null;
             case "end of month":
                 return Calendars.fromJalali(jy, r.month, len);
-            case "nth weekday of month":
-                return nth(Calendars.fromJalali(jy, r.month, 1), len, r.nth, weekday(r.weekday));
+            case "nth weekday of month": {
+                LocalDate d = nth(Calendars.fromJalali(jy, r.month, 1), len, r.nth, weekday(r.weekday));
+                return d == null ? null : d.plusDays(r.offset);
+            }
             case "last weekday of month":
                 return last(Calendars.fromJalali(jy, r.month, len), weekday(r.weekday)).plusDays(r.offset);
             default:
@@ -159,7 +161,8 @@ public final class Occasions {
                 return Calendars.fromHijri(hy, r.month, len, exact);
             case "nth weekday of month": {
                 LocalDate first = Calendars.fromHijri(hy, r.month, 1, exact);
-                return first == null ? null : nth(first, len, r.nth, weekday(r.weekday));
+                LocalDate d = first == null ? null : nth(first, len, r.nth, weekday(r.weekday));
+                return d == null ? null : d.plusDays(r.offset);
             }
             case "last weekday of month": {
                 LocalDate end = Calendars.fromHijri(hy, r.month, len, exact);
@@ -180,8 +183,10 @@ public final class Occasions {
                 return r.day >= 1 && r.day <= len ? LocalDate.of(gy, r.month, r.day) : null;
             case "end of month":
                 return first.withDayOfMonth(len);
-            case "nth weekday of month":
-                return nth(first, len, r.nth, weekday(r.weekday));
+            case "nth weekday of month": {
+                LocalDate d = nth(first, len, r.nth, weekday(r.weekday));
+                return d == null ? null : d.plusDays(r.offset);
+            }
             case "last weekday of month":
                 return last(first.withDayOfMonth(len), weekday(r.weekday)).plusDays(r.offset);
             case "nth day from": {

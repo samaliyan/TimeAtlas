@@ -29,6 +29,12 @@ def main(src, dst):
         if rule not in RULES:
             raise SystemExit("unknown rule: %r" % rule)
         title = " ".join(e["title"].split())
+        # Two rules in the source give a wrong day in some years; written here as their real definitions.
+        if "چهارشنبه‌سوری" in title and rule == "last weekday of month":
+            e = dict(e, weekday=4, offset=-1)        # the eve of the last Wednesday (not "the last Tuesday")
+        if "بلک فرایدی" in title:
+            e = dict(e, rule="nth weekday of month", nth=4, weekday=5, offset=1)   # the day after the 4th Thursday
+            rule = e["rule"]
         f = [g, CAL[e["calendar"]], rule, e.get("month", 0), e.get("day", 0), e.get("nth", 0),
              e.get("weekday", -1), e.get("offset", 0), e.get("year", 0), 1 if e.get("holiday") else 0, title]
         out.append("\t".join(str(x) for x in f))

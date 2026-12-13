@@ -143,11 +143,9 @@ final class CalendarData {
                 LocalDate d0 = Instant.ofEpochMilli(begin).atZone(z).toLocalDate();
                 LocalDate d1 = Instant.ofEpochMilli(Math.max(begin, finish - 1)).atZone(z).toLocalDate();
                 Event e = new Event(title == null || title.trim().isEmpty() ? "(No title)" : title.trim(), begin, allDay, color);
-                int n = 0;
-                for (LocalDate d = d0; !d.isAfter(d1) && n < 62; d = d.plusDays(1), n++) {
-                    if (d.isBefore(from) || d.isAfter(to)) continue;
-                    out.computeIfAbsent(d, k -> new ArrayList<>()).add(e);
-                }
+                // Only the visible days of a long event (a trip of several months still shows).
+                LocalDate a = d0.isBefore(from) ? from : d0, b2 = d1.isAfter(to) ? to : d1;
+                for (LocalDate d = a; !d.isAfter(b2); d = d.plusDays(1)) out.computeIfAbsent(d, k -> new ArrayList<>()).add(e);
             }
         } catch (RuntimeException ignored) {
             // a calendar provider that fails must not break the screen
@@ -161,6 +159,31 @@ final class CalendarData {
         String fa = j[2] + " " + Calendars.JALALI_MONTHS[j[1] - 1] + " " + j[0];
         String gr = d.getDayOfMonth() + " " + d.getMonth().getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH) + " " + d.getYear();
         return new String[]{fa, gr, Calendars.hijriLabel(d)};
+    }
+
+    /**
+     * The other calendars' months covered by a month: "Nov – Dec 2026  ·  Jumada I – II 1448" for a Persian
+     * month, "Azar – Dey 1405  ·  …" for a Gregorian one. Years are written on both sides when they differ.
+     */
+    static String otherMonths(LocalDate first, LocalDate last, boolean greg) {
+        String other;
+        if (greg) {
+            int[] a = Calendars.toJalali(first), b = Calendars.toJalali(last);
+            other = span(Calendars.JALALI_MONTHS[a[1] - 1], a[0], Calendars.JALALI_MONTHS[b[1] - 1], b[0]);
+        } else {
+            other = span(first.getMonth().getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.ENGLISH), first.getYear(),
+                    last.getMonth().getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.ENGLISH), last.getYear());
+        }
+        int[] h1 = Calendars.toHijri(first), h2 = Calendars.toHijri(last);
+        String hijri = span(Calendars.HIJRI_MONTHS[h1[1] - 1], h1[0], Calendars.HIJRI_MONTHS[h2[1] - 1], h2[0]);
+        return other + "  ·  " + hijri;
+    }
+
+    /** "Nov – Dec 2026", "Dec 2026 – Jan 2027", or "Rajab 1448" when both ends are the same month. */
+    static String span(String m1, int y1, String m2, int y2) {
+        if (y1 != y2) return m1 + " " + y1 + " – " + m2 + " " + y2;
+        if (m1.equals(m2)) return m1 + " " + y2;
+        return m1 + " – " + m2 + " " + y2;
     }
 
     static String time(long ms, boolean h24) {

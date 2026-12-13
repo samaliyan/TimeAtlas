@@ -210,7 +210,9 @@ T3=$(title_text)
 [ "$T3" = "$T1" ] && log "ok: back to $T1" || fail "previous went to $T3, expected $T1"
 tap "Week"
 shot 15m_calendar_week 1
-expect "Saturday"; expect "Friday"
+expect "Saturday card" "^Saturday"
+scroll_to "Friday card" "^Friday"
+shot 15m2_calendar_week_end 1
 tap "Year"
 shot 15n_calendar_year 1
 expect "year hint" "^Tap a month"

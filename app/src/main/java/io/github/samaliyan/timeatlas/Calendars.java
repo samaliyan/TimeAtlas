@@ -63,10 +63,10 @@ public final class Calendars {
     static final String[] HIJRI_MONTHS = {"Muharram", "Safar", "Rabi' I", "Rabi' II", "Jumada I", "Jumada II",
             "Rajab", "Sha'ban", "Ramadan", "Shawwal", "Dhu al-Qa'dah", "Dhu al-Hijjah"};
 
-    /** "2 Jumada II 1448". */
+    /** "2 Jumada II 1448", with "≈" when calculated beyond the official table. */
     public static String hijriLabel(LocalDate g) {
         int[] h = toHijri(g);
-        return h[2] + " " + HIJRI_MONTHS[h[1] - 1] + " " + h[0];
+        return h[2] + " " + HIJRI_MONTHS[h[1] - 1] + " " + h[0] + (hijriExact(g) ? "" : " ≈");
     }
 
     /** "22 Azar 1405". */
@@ -134,6 +134,12 @@ public final class Calendars {
     }
 
     /** Iranian Hijri date {year, month, day, exact (1) or approximate (0)}. */
+    /** True when the Hijri date of a day comes from the official table (else it is calculated). */
+    public static boolean hijriExact(LocalDate g) {
+        long e = g.toEpochDay();
+        return e >= STARTS[0] && e < STARTS[STARTS.length - 1];
+    }
+
     public static int[] toHijri(LocalDate g) {
         long d = g.toEpochDay();
         if (d >= STARTS[0] && d < STARTS[STARTS.length - 1]) {

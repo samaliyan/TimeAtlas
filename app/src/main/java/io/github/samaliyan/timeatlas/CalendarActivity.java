@@ -53,9 +53,17 @@ public final class CalendarActivity extends Activity {
     private TextView title, subtitle;
     private ScrollView scroll;
     private MonthView monthView;
+    private LinearLayout dayCardSlot;
     private GestureDetector swipe;
     private int red, amber;
-    private final Runnable holidaysChanged = this::render;
+    private final Runnable holidaysChanged = () -> {
+        dropCache();
+        render();
+    };
+    // Holidays and phone events of the days on screen, kept while only the selected day changes.
+    private LocalDate cacheFrom, cacheTo;
+    private Map<LocalDate, List<CalendarData.Foreign>> cacheForeign;
+    private Map<LocalDate, List<CalendarData.Event>> cacheEvents;
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -82,10 +90,7 @@ public final class CalendarActivity extends Activity {
         monthView = new MonthView(this, ui);
         red = monthView.red();
         amber = monthView.amber();
-        monthView.setListener(day -> {
-            selected = day;
-            render();
-        });
+        monthView.setListener(this::selectInMonth);
         setContentView(build());
         swipe = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
             @Override public boolean onFling(MotionEvent a, MotionEvent b, float vx, float vy) {
@@ -100,6 +105,10 @@ public final class CalendarActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        h24 = store.use24h();
+        cities = store.cities();
+        if (store.calPhone() && !CalendarData.canReadEvents(this)) store.setCalPhone(false);   // access taken back
+        dropCache();
         HolidayRepo.get(this).addListener(holidaysChanged);
         HolidayRepo.get(this).refresh(cities);
         render();
@@ -117,7 +126,10 @@ public final class CalendarActivity extends Activity {
     }
 
     @Override public boolean dispatchTouchEvent(MotionEvent ev) {
-        if (swipe != null) swipe.onTouchEvent(ev);
+        boolean flung = swipe != null && swipe.onTouchEvent(ev);
+        if (flung && ev.getActionMasked() == MotionEvent.ACTION_UP) {
+            ev.setAction(MotionEvent.ACTION_CANCEL);     // a swipe is not also a tap on the row under the finger
+        }
         return super.dispatchTouchEvent(ev);
     }
 
@@ -268,15 +280,16 @@ public final class CalendarActivity extends Activity {
         int len = monthLength(first);
         LocalDate last = first.plusDays(len - 1);
         title.setText(monthName(first));
-        subtitle.setText(otherMonths(first, last));
+        subtitle.setText(CalendarData.otherMonths(first, last, greg));
 
         LocalDate gridStart = CalendarData.weekStart(first);
         List<LocalDate> days = new ArrayList<>();
         boolean[] in = new boolean[42], isRed = new boolean[42];
         String[] p = new String[42], s = new String[42];
         int[] dots = new int[42];
-        Map<LocalDate, List<CalendarData.Foreign>> foreign = foreign(gridStart, gridStart.plusDays(41));
-        Map<LocalDate, List<CalendarData.Event>> events = events(gridStart, gridStart.plusDays(41));
+        fill(gridStart, gridStart.plusDays(41));
+        Map<LocalDate, List<CalendarData.Foreign>> foreign = cacheForeign;
+        Map<LocalDate, List<CalendarData.Event>> events = cacheEvents;
         for (int i = 0; i < 42; i++) {
             LocalDate d = gridStart.plusDays(i);
             days.add(d);
@@ -299,7 +312,10 @@ public final class CalendarActivity extends Activity {
         content.addView(card, params(0));
         monthView.setContentDescription(monthName(first) + ". " + getString(R.string.selected_day) + ": " + describe(selected));
 
-        content.addView(dayCard(selected, foreign, events, true), params(10));
+        dayCardSlot = new LinearLayout(this);
+        dayCardSlot.setOrientation(LinearLayout.VERTICAL);
+        dayCardSlot.addView(dayCard(selected, foreign, events, true));
+        content.addView(dayCardSlot, params(10));
 
         // Everything this month, day by day.
         TextView h = section(R.string.this_month);
@@ -339,6 +355,20 @@ public final class CalendarActivity extends Activity {
         addLegend();
     }
 
+    /** A tap on a day of the shown month: only the selection and the day card change. */
+    private void selectInMonth(LocalDate day) {
+        if (view != VIEW_MONTH || dayCardSlot == null || !monthStart(day).equals(monthStart(selected))) {
+            selected = day;
+            render();
+            return;
+        }
+        selected = day;
+        monthView.setSelected(day);
+        dayCardSlot.removeAllViews();
+        dayCardSlot.addView(dayCard(day, cacheForeign, cacheEvents, true));
+        monthView.setContentDescription(title.getText() + ". " + getString(R.string.selected_day) + ": " + describe(day));
+    }
+
     private void renderWeek() {
         LocalDate start = CalendarData.weekStart(selected), end = start.plusDays(6);
         String[] a = CalendarData.labels(start), b = CalendarData.labels(end);
@@ -352,8 +382,9 @@ public final class CalendarActivity extends Activity {
             subtitle.setText(range(start.getDayOfMonth(), start.getMonth().getDisplayName(TextStyle.SHORT, Locale.ENGLISH), start.getYear(),
                     end.getDayOfMonth(), end.getMonth().getDisplayName(TextStyle.SHORT, Locale.ENGLISH), end.getYear()));
         }
-        Map<LocalDate, List<CalendarData.Foreign>> foreign = foreign(start, end);
-        Map<LocalDate, List<CalendarData.Event>> events = events(start, end);
+        fill(start, end);
+        Map<LocalDate, List<CalendarData.Foreign>> foreign = cacheForeign;
+        Map<LocalDate, List<CalendarData.Event>> events = cacheEvents;
         for (int i = 0; i < 7; i++) content.addView(dayCard(start.plusDays(i), foreign, events, false), params(i == 0 ? 0 : 8));
         addLegend();
     }
@@ -419,24 +450,6 @@ public final class CalendarActivity extends Activity {
         if (greg) return first.getMonth().getDisplayName(TextStyle.FULL, Locale.ENGLISH) + " " + first.getYear();
         int[] j = Calendars.toJalali(first);
         return Calendars.JALALI_MONTHS[j[1] - 1] + " " + j[0];
-    }
-
-    /** The other calendars' months covered by this month: "Nov – Dec 2026 · Jumada I – II 1448". */
-    private String otherMonths(LocalDate first, LocalDate last) {
-        String other;
-        if (greg) {
-            int[] a = Calendars.toJalali(first), b = Calendars.toJalali(last);
-            other = a[0] == b[0] ? Calendars.JALALI_MONTHS[a[1] - 1] + " – " + Calendars.JALALI_MONTHS[b[1] - 1] + " " + b[0]
-                    : Calendars.JALALI_MONTHS[a[1] - 1] + " " + a[0] + " – " + Calendars.JALALI_MONTHS[b[1] - 1] + " " + b[0];
-        } else {
-            String m1 = first.getMonth().getDisplayName(TextStyle.SHORT, Locale.ENGLISH), m2 = last.getMonth().getDisplayName(TextStyle.SHORT, Locale.ENGLISH);
-            other = first.getYear() == last.getYear() ? m1 + " – " + m2 + " " + last.getYear() : m1 + " " + first.getYear() + " – " + m2 + " " + last.getYear();
-        }
-        int[] h1 = Calendars.toHijri(first), h2 = Calendars.toHijri(last);
-        String hijri = h1[0] == h2[0]
-                ? Calendars.HIJRI_MONTHS[h1[1] - 1] + " – " + Calendars.HIJRI_MONTHS[h2[1] - 1] + " " + h2[0]
-                : Calendars.HIJRI_MONTHS[h1[1] - 1] + " " + h1[0] + " – " + Calendars.HIJRI_MONTHS[h2[1] - 1] + " " + h2[0];
-        return other + "  ·  " + hijri;
     }
 
     /** A day with its three dates and everything on it. */
@@ -547,6 +560,18 @@ public final class CalendarActivity extends Activity {
         return out;
     }
 
+    private void dropCache() {
+        cacheFrom = null;
+    }
+
+    private void fill(LocalDate from, LocalDate to) {
+        if (from.equals(cacheFrom) && to.equals(cacheTo)) return;
+        cacheForeign = foreign(from, to);
+        cacheEvents = events(from, to);
+        cacheFrom = from;
+        cacheTo = to;
+    }
+
     private Map<LocalDate, List<CalendarData.Foreign>> foreign(LocalDate from, LocalDate to) {
         if (from.getYear() != today().getYear() || to.getYear() != today().getYear()) {
             for (int y = from.getYear(); y <= to.getYear(); y++) HolidayRepo.get(this).ensure(cities, y);
@@ -617,6 +642,7 @@ public final class CalendarActivity extends Activity {
             return;
         }
         store.setCalPhone(on);
+        dropCache();
         render();
     }
 
@@ -625,6 +651,7 @@ public final class CalendarActivity extends Activity {
         if (code != REQ_CALENDAR) return;
         boolean ok = results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED;
         store.setCalPhone(ok);
+        dropCache();
         if (!ok) Toast.makeText(this, R.string.calendar_permission_denied, Toast.LENGTH_LONG).show();
         render();
     }
@@ -662,6 +689,7 @@ public final class CalendarActivity extends Activity {
                 City c = countries.get(id - 100);
                 store.setCalCountryShown(c.countryCode, store.calHiddenCountries().contains(c.countryCode));
             }
+            dropCache();
             render();
             return true;
         });
@@ -714,8 +742,8 @@ public final class CalendarActivity extends Activity {
                 dd = j[2];
                 months = Calendars.JALALI_MONTHS;
                 len = Calendars.jalaliMonthLength(y, m);
-                year.setMinValue(1300);
-                year.setMaxValue(1500);
+                year.setMinValue(1200);
+                year.setMaxValue(1600);
             } else if (cal[0] == 1) {
                 y = d.getYear();
                 m = d.getMonthValue();
@@ -723,8 +751,8 @@ public final class CalendarActivity extends Activity {
                 months = new String[12];
                 for (int i = 0; i < 12; i++) months[i] = java.time.Month.of(i + 1).getDisplayName(TextStyle.FULL, Locale.ENGLISH);
                 len = d.lengthOfMonth();
-                year.setMinValue(1921);
-                year.setMaxValue(2121);
+                year.setMinValue(1821);
+                year.setMaxValue(2221);
             } else {
                 int[] h = Calendars.toHijri(d);
                 y = h[0];
@@ -732,8 +760,8 @@ public final class CalendarActivity extends Activity {
                 dd = h[2];
                 months = Calendars.HIJRI_MONTHS;
                 len = Calendars.hijriMonthLength(y, m);
-                year.setMinValue(1340);
-                year.setMaxValue(1550);
+                year.setMinValue(1240);
+                year.setMaxValue(1650);
             }
             year.setValue(Math.max(year.getMinValue(), Math.min(year.getMaxValue(), y)));
             month.setDisplayedValues(null);
@@ -744,6 +772,8 @@ public final class CalendarActivity extends Activity {
             day.setMinValue(1);
             day.setMaxValue(len);
             day.setValue(Math.min(dd, len));
+            // Before Android 10 changing the range turns wrapping back on (1600 would wrap to 1200).
+            for (NumberPicker p : new NumberPicker[]{day, month, year}) p.setWrapSelectorWheel(false);
             for (int i = 0; i < kinds.getChildCount(); i++) {
                 TextView b = (TextView) kinds.getChildAt(i);
                 boolean on = i == cal[0];
@@ -758,6 +788,7 @@ public final class CalendarActivity extends Activity {
                 int v = Math.min(day.getValue(), len);
                 day.setMaxValue(len);
                 day.setValue(v);
+                day.setWrapSelectorWheel(false);
             }
             show.run();
         };

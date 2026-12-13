@@ -88,7 +88,7 @@ public final class CalendarWidget extends AppWidgetProvider {
         LocalDate last = first.plusDays(len - 1);
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_calendar);
         v.setTextViewText(R.id.cal_title, title);
-        v.setTextViewText(R.id.cal_sub, sub(first, last, greg));
+        v.setTextViewText(R.id.cal_sub, CalendarData.otherMonths(first, last, greg).split("  ·  ")[0]);
         for (int i = 0; i < 7; i++) {
             v.setTextViewText(HEADS[i], CalendarData.EN_WEEKDAYS[i]);
             color(v, HEADS[i], i == 6 ? R.color.widget_red : R.color.widget_sub, c);
@@ -134,12 +134,4 @@ public final class CalendarWidget extends AppWidgetProvider {
         else v.setTextColor(id, c.getColor(colorRes));
     }
 
-    private static String sub(LocalDate first, LocalDate last, boolean greg) {
-        if (greg) {
-            int[] a = Calendars.toJalali(first), b = Calendars.toJalali(last);
-            return Calendars.JALALI_MONTHS[a[1] - 1] + " – " + Calendars.JALALI_MONTHS[b[1] - 1] + " " + b[0];
-        }
-        String m1 = first.getMonth().getDisplayName(TextStyle.SHORT, Locale.ENGLISH), m2 = last.getMonth().getDisplayName(TextStyle.SHORT, Locale.ENGLISH);
-        return m1 + " – " + m2 + " " + last.getYear();
-    }
 }

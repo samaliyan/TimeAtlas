@@ -338,7 +338,8 @@ public final class PlannerTest {
         String[][] known = {   // date, part of the title
                 {"2026-03-17", "چهارشنبه‌سوری"}, {"2026-03-20", "قدس"}, {"2026-09-13", "برنامه‌نویس"},
                 {"2026-11-27", "بلک فرایدی"}, {"2026-10-02", "قالیشویان"}, {"2026-03-17", "همسایگان"},
-                {"2026-12-21", "یلدا"}, {"2027-03-21", "نوروز"}, {"2026-06-25", "عاشورا"},
+                {"2026-12-21", "یلدا"}, {"2024-03-12", "چهارشنبه‌سوری"}, {"2029-11-23", "بلک فرایدی"},
+                {"2035-03-13", "چهارشنبه‌سوری"}, {"2027-03-21", "نوروز"}, {"2026-06-25", "عاشورا"},
         };
         for (String[] k : known) {
             boolean found = false;
@@ -347,6 +348,7 @@ public final class PlannerTest {
         }
         check(occ.isIranHoliday(LocalDate.of(2026, 3, 21)) && !occ.isIranHoliday(LocalDate.of(2026, 12, 21)), "Nowruz is a holiday, Yalda is not");
         check(Calendars.jalaliMonthLength(1403, 12) == 30 && Calendars.jalaliMonthLength(1404, 12) == 29, "Esfand length in leap / normal years");
+        check(Calendars.hijriLabel(LocalDate.of(2030, 1, 1)).endsWith("≈"), "calculated Hijri dates are marked");
         check(Calendars.hijriLabel(LocalDate.of(2026, 12, 13)).endsWith("1448"), "Hijri label: " + Calendars.hijriLabel(LocalDate.of(2026, 12, 13)));
         int total = 0;
         for (int y = 2020; y <= 2040; y++) total += occ.year(y).size();
