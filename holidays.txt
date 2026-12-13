@@ -1,0 +1,8 @@
+OK https://date.nager.at/api/v3/AvailableCountries 8289 bytes, Cache-Control=public,max-age=604800
+OK https://date.nager.at/api/v3/PublicHolidays/2027/AU 5051 bytes, Cache-Control=public,max-age=604800
+OK https://date.nager.at/api/v3/PublicHolidays/2027/US 3700 bytes, Cache-Control=public,max-age=604800
+OK https://date.nager.at/api/v3/PublicHolidays/2027/GB 2448 bytes, Cache-Control=public,max-age=604800
+OK https://nagerholidays.com/api/v4/Holidays/AU/2027 4063 bytes, Cache-Control=public,max-age=604800
+OK https://nagerholidays.com/api/v4/Holidays/US/2027 3036 bytes, Cache-Control=public,max-age=604800
+FAIL https://nagerholidays.com/api/v4/AvailableCountries: HTTP Error 404: Not Found
+OK https://date.nager.at/api/v3/PublicHolidays/2027/IR 0 bytes, Cache-Control=public,max-age=604800
