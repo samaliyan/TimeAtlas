@@ -8,7 +8,7 @@ on:
     inputs:
       models:
         description: Open-Meteo models for the combined request
-        default: ecmwf_ifs025,gfs_seamless,icon_seamless,ukmo_seamless
+        default: ecmwf_ifs,gfs_seamless,icon_seamless,ukmo_seamless
 
 permissions:
   contents: write
@@ -27,7 +27,8 @@ jobs:
         run: |
           python3 tools/weather_data.py probe "${{ inputs.models }}"
           python3 tools/weather_data.py fixtures
-          python3 tools/weather_data.py geocode
+          python3 tools/weather_data.py geocode || echo "::warning::geocoding failed"
+          ls -la out out/fixtures
       - name: Publish to branch data-tools-output
         if: always()
         run: |

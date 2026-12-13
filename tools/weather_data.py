@@ -62,40 +62,39 @@ def ascii_of(s):
     return unicodedata.normalize("NFD", s).encode("ascii", "ignore").decode()
 
 
-def geocode():
-    lines, bad = [], []
-    for p in entries():
-        name, cc, zone = p[0], p[1], p[2]
-        aliases = [a.strip() for a in (p[3].split(",") if len(p) > 3 else []) if len(a.strip()) > 3]
-        if not cc:
-            lines.append(f"{name}|{cc}|{zone}|-|-|no location")
-            continue
-        queries = []
-        for q in [name, ascii_of(name), name.split(",")[0], name.replace("'", "")] + aliases:
-            if q and q not in queries:
-                queries.append(q)
-        best = None
-        for q in queries:
-            url = "https://geocoding-api.open-meteo.com/v1/search?" + urllib.parse.urlencode(
-                {"name": q, "count": 30, "language": "en", "format": "json"})
+def geocode_one(p):
+    name, cc, zone = p[0], p[1], p[2]
+    aliases = [a.strip() for a in (p[3].split(",") if len(p) > 3 else []) if len(a.strip()) > 3]
+    if not cc:
+        return f"{name}|{cc}|{zone}|-|-|no location", None
+    queries = []
+    for q in [name, ascii_of(name), name.split(",")[0], name.replace("'", "")] + aliases:
+        if q and q not in queries:
+            queries.append(q)
+    for q in queries:
+        url = "https://geocoding-api.open-meteo.com/v1/search?" + urllib.parse.urlencode(
+            {"name": q, "count": 30, "language": "en", "format": "json"})
+        try:
             res = get(url).get("results", []) or []
-            ok = [r for r in res if (r.get("country_code") or "").upper() == cc
-                  and r.get("timezone") and same_zone(r["timezone"], zone)]
-            if ok:
-                # Prefer capitals / admin seats, then the largest population.
-                rank = {"PPLC": 3, "PPLA": 2, "PPLA2": 1}
-                best = max(ok, key=lambda r: (rank.get(r.get("feature_code"), 0), r.get("population") or 0))
-                best["_q"] = q
-                break
-            time.sleep(0.15)
-        if best:
-            lines.append(f"{name}|{cc}|{zone}|{best['latitude']:.4f}|{best['longitude']:.4f}|"
-                         f"q={best['_q']} -> {best.get('name')}, {best.get('admin1', '')}, pop={best.get('population')}, "
-                         f"{best.get('feature_code')}, tz={best.get('timezone')}")
-        else:
-            lines.append(f"{name}|{cc}|{zone}|?|?|NOT FOUND (tried {queries})")
-            bad.append(name)
-        time.sleep(0.15)
+        except Exception as e:
+            return f"{name}|{cc}|{zone}|?|?|ERROR {e}", name
+        ok = [r for r in res if isinstance(r.get("latitude"), (int, float)) and isinstance(r.get("longitude"), (int, float))
+              and (r.get("country_code") or "").upper() == cc and r.get("timezone") and same_zone(r["timezone"], zone)]
+        if ok:
+            rank = {"PPLC": 3, "PPLA": 2, "PPLA2": 1}       # capitals / admin seats first, then population
+            b = max(ok, key=lambda r: (rank.get(r.get("feature_code"), 0), r.get("population") or 0))
+            return (f"{name}|{cc}|{zone}|{b['latitude']:.4f}|{b['longitude']:.4f}|q={q} -> {b.get('name')}, "
+                    f"{b.get('admin1', '')}, pop={b.get('population')}, {b.get('feature_code')}, tz={b.get('timezone')}"), None
+    return f"{name}|{cc}|{zone}|?|?|NOT FOUND (tried {queries})", name
+
+
+def geocode():
+    from concurrent.futures import ThreadPoolExecutor
+    todo = list(entries())
+    with ThreadPoolExecutor(max_workers=3) as ex:          # ~8 requests/s, under the API's per-minute limit
+        results = list(ex.map(geocode_one, todo))
+    lines = [r[0] for r in results]
+    bad = [r[1] for r in results if r[1]]
     open(os.path.join(OUT, "coords.txt"), "w", encoding="utf-8").write("\n".join(lines) + "\n")
     print(f"geocoded {len(lines)} entries, not found: {bad}")
 
@@ -120,7 +119,7 @@ def probe():
         except Exception as e:
             out.append(f"{m}: ERROR {e}")
     # Also the exact combined request the app will make, to learn the key naming.
-    chosen = sys.argv[2] if len(sys.argv) > 2 else "ecmwf_ifs025,gfs_seamless,icon_seamless,ukmo_seamless"
+    chosen = sys.argv[2] if len(sys.argv) > 2 else "ecmwf_ifs,gfs_seamless,icon_seamless,ukmo_seamless"
     url = ("https://api.open-meteo.com/v1/forecast?" + urllib.parse.urlencode({
         "latitude": lat, "longitude": lon, "hourly": HOURLY, "models": chosen, "past_days": 1,
         "forecast_days": 10, "timeformat": "unixtime", "timezone": "GMT", "wind_speed_unit": "kmh"}))
