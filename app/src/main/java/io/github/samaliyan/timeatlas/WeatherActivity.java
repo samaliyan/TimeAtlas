@@ -193,16 +193,16 @@ public final class WeatherActivity extends Activity implements WeatherRepo.Liste
         switch (a) {
             case HIGH:
                 color = 0xFF2EAD5F;
-                text = getString(R.string.agree_high, sources);
+                text = getResources().getQuantityString(R.plurals.agree_high, sources, sources);
                 break;
             case MEDIUM:
                 color = 0xFFE0A030;
                 long within = Math.max(1, Math.round(spread / 2 * (imperial ? 1.8 : 1)));
-                text = getString(R.string.agree_medium, sources, within);
+                text = getResources().getQuantityString(R.plurals.agree_medium, sources, sources, within);
                 break;
             case LOW:
                 color = 0xFFE0603A;
-                text = getString(R.string.agree_low, sources);
+                text = getResources().getQuantityString(R.plurals.agree_low, sources, sources);
                 break;
             default:
                 color = ui.sub;
@@ -339,7 +339,7 @@ public final class WeatherActivity extends Activity implements WeatherRepo.Liste
             if (pt != null && !Double.isNaN(pt.temp)) {
                 boolean outlier = consensus != null && Math.abs(pt.temp - consensus.temp) > 3;
                 String cond = pt.sky != null ? pt.sky.label(consensus == null || consensus.day, pt.precip) : "";
-                v.setText((cond.isEmpty() ? "" : cond + "  ") + Weather.temp(pt.temp, imperial));
+                v.setText(cond.isEmpty() ? Weather.temp(pt.temp, imperial) : getString(R.string.source_value, cond, Weather.temp(pt.temp, imperial)));
                 v.setTextColor(outlier ? 0xFFE0603A : ui.text);
             } else if (s == null && err != null) {
                 v.setText(R.string.source_unreachable);

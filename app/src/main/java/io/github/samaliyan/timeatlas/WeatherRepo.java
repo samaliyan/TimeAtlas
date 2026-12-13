@@ -1,5 +1,6 @@
 package io.github.samaliyan.timeatlas;
 
+import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Handler;
@@ -61,6 +62,7 @@ final class WeatherRepo {
 
     private static final long OM_MAX_AGE = 60 * 60_000L, RETRY_AFTER = 10 * 60_000L, KEEP = 3 * 24 * Weather.HOUR;
     private static final int MAX_BODY = 4 * 1024 * 1024;
+    @SuppressLint("StaticFieldLeak")   // holds only the application context, which lives as long as the process
     private static WeatherRepo instance;
 
     private final Context app;

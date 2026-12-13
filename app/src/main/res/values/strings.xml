@@ -84,15 +84,25 @@
     <string name="weather_high_low">High %1$s · Low %2$s</string>
     <string name="weather_facts">Rain chance %1$s · %2$s\nWind %3$s · Humidity %4$s</string>
     <string name="weather_rain_chance">rain chance %1$d%%</string>
-    <string name="agree_high">%1$d sources agree</string>
-    <string name="agree_medium">%1$d sources mostly agree (within about %2$d°)</string>
-    <string name="agree_low">%1$d sources disagree. The forecast is uncertain.</string>
+    <plurals name="agree_high">
+        <item quantity="one">%1$d source</item>
+        <item quantity="other">%1$d sources agree</item>
+    </plurals>
+    <plurals name="agree_medium">
+        <item quantity="one">%1$d source</item>
+        <item quantity="other">%1$d sources mostly agree (within about %2$d°)</item>
+    </plurals>
+    <plurals name="agree_low">
+        <item quantity="one">%1$d source</item>
+        <item quantity="other">%1$d sources disagree. The forecast is uncertain.</item>
+    </plurals>
     <string name="agree_low_short">sources disagree</string>
     <string name="agree_single">Only one source is available right now</string>
     <string name="weather_hours">Next 48 hours</string>
     <string name="weather_days">10 days</string>
     <string name="weather_days_note">Rain chance is the share of sources that expect rain or snow. A red dot marks days where the sources disagree.</string>
     <string name="weather_sources">Sources at this hour</string>
+    <string name="source_value">%1$s  %2$s</string>
     <string name="source_unreachable">Not reachable</string>
     <string name="source_no_data">No data for this time</string>
     <string name="weather_updated">Updated %1$s (%2$s)</string>

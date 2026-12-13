@@ -136,6 +136,7 @@ shot 17_widget_settings 2
 tap "Dark"
 shot 18_widget_dark
 tap "Auto"
+adb shell input swipe 540 1900 540 400 500; sleep 1      # the button is at the bottom of the screen
 if [ -n "$(nfind "Add widget to home screen")" ]; then
   tap "Add widget to home screen"
   shot 19_pin_widget_dialog 2
