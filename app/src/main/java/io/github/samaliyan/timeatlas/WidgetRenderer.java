@@ -92,8 +92,9 @@ final class WidgetRenderer {
                 v.setCharSequence(TIME[i], "setFormat24Hour", f24);
                 v.setCharSequence(TIME[i], "setFormat12Hour", f12);
                 v.setString(DAY[i], "setTimeZone", city.zoneId);
-                v.setCharSequence(DAY[i], "setFormat24Hour", "EEE d MMM");
-                v.setCharSequence(DAY[i], "setFormat12Hour", "EEE d MMM");
+                CharSequence dayFmt = jal ? "d MMM" : "EEE d MMM";      // room for the Persian date
+                v.setCharSequence(DAY[i], "setFormat24Hour", dayFmt);
+                v.setCharSequence(DAY[i], "setFormat12Hour", dayFmt);
                 // Weather for the current hour (the hourly background job redraws the widget).
                 Weather.Forecast f = weather ? WeatherRepo.get(c).forecastNow(city) : null;
                 Weather.Hour h = f != null ? f.at(now) : null;

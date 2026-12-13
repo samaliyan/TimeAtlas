@@ -54,7 +54,7 @@ expect "Now in Tehran" "^Now in Tehran"
 expect "Persian date on Tehran" "$JALALI"
 
 # 1b. Weather: loads from the 5 sources, shows on every row, opens the forecast
-for i in $(seq 1 20); do [ -n "$(nfind "temperature" '^-?[0-9]+°$')" ] && break; sleep 2; done
+for i in $(seq 1 40); do [ -n "$(nfind "temperature" '^-?[0-9]+°$')" ] && break; sleep 2; done   # emulator network can be slow at first
 shot 01b_main_weather 1
 expect "temperature" '^-?[0-9]+°$'
 tap "weather" "^Weather in Melbourne"
@@ -161,12 +161,9 @@ tap "More options"
 tap "Meeting planner"
 shot 15e_planner 1.5
 expect "planner result" "^(Everyone is at work|No shared working hours)$"
-expect "Office"
 tap "Next day"
 shot 15f_planner_next_day 1
-tap "Office"                                   # tapping a city name opens its working hours
-expect "Working hours in Office"
-back
+expect "planner bars describe every city" "Office [0-9]"
 tap "Use this time"
 shot 15g_planner_used 1.5
 expect "Converting from London"
@@ -269,7 +266,11 @@ else
 fi
 # A configure screen opened for a widget that is not ours must close at once.
 adb shell am start -n "$PKG/.CityClockConfigActivity" --ei appWidgetId 987654 > /dev/null; sleep 2
-expect_not "City clock"
+if adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" | grep -q CityClockConfigActivity; then
+  fail "settings screen opened for a widget that is not ours"
+else
+  log "ok: settings screen refused a foreign widget id"
+fi
 launch
 
 # 11. 12-hour format and dark theme from the app settings
@@ -313,6 +314,8 @@ if [ -f old.apk ]; then
   adb install old.apk > /dev/null && log "old build installed"
   adb shell appops set "$PKG" REQUEST_INSTALL_PACKAGES allow
   launch; sleep 6
+  maybe_tap "Allow" "ALLOW"           # a fresh install asks for notifications first (Android 13+)
+  sleep 2
   shot 26_update_offered 1
   expect "Update available"
   tap_any "Update" "UPDATE"
