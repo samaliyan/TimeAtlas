@@ -1,0 +1,157 @@
+[ui] API 26
+[ui] shot 01_main_first_start
+[ui] ok: sees 'Tehran'
+[ui] ok: sees 'London'
+[ui] ok: sees 'New York'
+[ui] ok: sees 'Melbourne'
+[ui] ok: sees 'Now in Tehran'
+[ui] ok: sees 'Persian date on Tehran'
+[ui] ok: sees 'first-use tip'
+[ui] shot 01b_main_weather
+[ui] ok: sees 'temperature'
+[ui] shot 01c_weather_melbourne
+[ui] ok: sees 'Next 48 hours'
+[ui] ok: sees 'Sunrise'
+[ui] ok: sees 'Sunset'
+[ui] ok: sees 'Daylight'
+[ui] ok: sees 'sunrise time'
+[ui] shot 01d_weather_sources
+[ui] ok: sees 'Sources at this hour'
+[ui] ok: sees 'ECMWF'
+[ui] ok: sees 'NOAA GFS'
+[ui] ok: sees 'DWD ICON'
+[ui] ok: sees 'UK Met Office'
+[ui] ok: sees 'MET Norway'
+[ui] ok: no 'Not reachable'
+[ui] ok: no 'No data for this time'
+[ui] shot 02_ruler_dragged
+[ui] ok: sees 'Converting from Tehran'
+[ui] ok: sees 'Now'
+[ui] shot 03_back_to_live
+[ui] ok: sees 'Now in Tehran'
+[ui] shot 04_time_picker
+[ui] shot 05_from_melbourne
+[ui] ok: sees 'Converting from Melbourne'
+[ui] shot 05b_weather_at_chosen_time
+[ui] ok: sees 'date and time'
+[ui] shot 06_date_picker
+[ui] shot 07_search_tokyo
+[ui] shot 08_tokyo_added
+[ui] ok: sees 'Tokyo'
+[ui] shot 09_no_results
+[ui] ok: sees 'No matching city or time zone'
+[ui] shot 10_search_usa
+[ui] ok: sees 'New York'
+[ui] ok: sees 'Washington, D.C.'
+[ui] ok: sees 'Set as home city'
+[ui] shot 11_row_menu
+[ui] shot 12_london_home
+[ui] shot 13_edit_list
+[ui] shot 14_reordered
+[ui] shot 15_tokyo_undo
+[ui] ok: sees 'Tokyo is back after Undo'
+[ui] ok: no 'Tokyo'
+[ui] shot 15b_rename_dialog
+[ui] shot 15b2_rename_rotated
+[ui] ok: sees 'rename text after rotation'
+[ui] ok: sees 'rename text after rotating back'
+[ui] shot 15c_renamed
+[ui] ok: sees 'Office'
+[ui] ok: sees 'real name under the label'
+[ui] shot 15d_working_hours
+[ui] ok: sees 'Days off'
+[ui] ok: sees 'Starts'
+[ui] ok: sees 'Ends'
+[ui] ok: sees 'working hours after rotation'
+[ui] shot 15e_planner
+[ui] ok: sees 'planner result'
+[ui] shot 15f_planner_next_day
+[ui] ok: sees 'planner bars describe every city'
+[ui] ok: sees 'planner city is a TalkBack item'
+[ui] shot 15g_planner_used
+[ui] ok: sees 'Converting from London'
+[ui] shot 15h_reminder_dialog
+[ui] ok: sees 'Notify me'
+[ui] ok: sees 'Also add to my calendar'
+[ui] shot 15h2_reminder_rotated
+[ui] ok: sees 'reminder title after rotation'
+[ui] shot 15i_reminders
+[ui] ok: sees 'reminder row'
+[ui] ok: sees 'reminder time'
+[ui] shot 15i2_reminder_change
+[ui] ok: sees 'change dialog'
+[ui] ok: sees 'change keeps the title'
+[ui] ok: sees 'changed reminder'
+[ui] ok: no 'old reminder gone'
+[ui] shot 15j_reminder_deleted
+[ui] ok: sees 'No reminders'
+[ui] shot 15k_calendar_month
+[ui] ok: sees 'Persian month title'
+[ui] ok: sees 'Persian weekday'
+[ui] ok: sees 'Hijri date in Persian'
+[ui] ok: no 'no Latin Persian month names'
+[ui] FAIL: expected 'month grid days are TalkBack items' on screen
+[ui] ok: sees 'Persian occasion text'
+[ui] shot 15l_calendar_month_list
+[ui] tapped optional 'Show'
+[ui] tapped optional 'ALLOW'
+[ui] ok: swipe moved from آذر ۱۴۰۵ to دی ۱۴۰۵
+[ui] ok: back to آذر ۱۴۰۵
+[ui] shot 15m_calendar_week
+[ui] ok: sees 'Saturday card'
+[ui] shot 15m2_calendar_week_end
+[ui] shot 15n_calendar_year
+[ui] ok: sees 'year hint'
+[ui] ok: sees 'year months are TalkBack items'
+[ui] ok: week starts on Monday
+[ui] shot 15n2_month_monday
+[ui] ok: week starts on Saturday again
+[ui] shot 15o_convert_date
+[ui] ok: sees 'converter'
+[ui] shot 15p_convert_hijri
+[ui] ok: sees 'converter after rotation'
+[ui] shot 15q_calendar_gregorian
+[ui] ok: sees 'Gregorian month title'
+[ui] shot 16_settings
+[ui] ok: sees 'Persian date'
+[ui] shot 16b_settings_alerts
+[ui] ok: sees 'Severe weather'
+[ui] shot 16c_holiday_data
+[ui] ok: sees 'website button'
+[ui] shot 17_widget_settings
+[ui] shot 18_widget_dark
+[ui] shot 19_pin_widget_dialog
+[ui] shot 20_home_screen_widget
+[ui] ok: widget is on the home screen
+[ui] ok: sees 'widget temperature'
+[ui] shot 20c_pin_city_clock
+[ui] shot 20d_home_city_clock
+[ui] shot 20e_home_city_clock_found
+[ui] ok: city clock widget is on the home screen
+[ui] city widget id: 4
+[ui] shot 20f_city_widget_settings
+[ui] ok: sees 'City clock'
+[ui] shot 20g_city_widget_tehran_dark
+[ui] shot 20h_city_clock_tehran
+[ui] ok: city clock now shows Tehran
+[ui] ok: settings screen refused a foreign widget id
+[ui] shot 20i_calendar_widget
+[ui] ok: calendar widget is on the home screen
+[ui] ok: sees 'calendar widget month'
+[ui] shot 21_settings_dark
+[ui] shot 22_main_dark_12h
+[ui] ok: sees 'AM|PM'
+[ui] ok: sees 'Persian date on all cities (London)'
+[ui] shot 22b_weather_dark_fahrenheit
+[ui] ok: sees 'wind in mph'
+[ui] shot 23_large_text
+[ui] shot 24_landscape
+[ui] shot 25_update_check
+[ui] old build installed
+[ui] shot 26_update_offered
+[ui] ok: sees 'Update available'
+[ui] shot 27_install_confirm
+[ui] ok: updated in-app to build 125
+[ui] shot 28_after_update
+[ui] ok: no crash
+[ui] failures: 1
