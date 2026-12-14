@@ -229,7 +229,7 @@ expect "Persian month title" "$MONTHS"
 expect "Persian weekday" "^(شنبه|یکشنبه|دوشنبه|سه‌شنبه|چهارشنبه|پنجشنبه|جمعه)$"
 expect "Hijri date in Persian" "(محرم|صفر|ربیع|جمادی|رجب|شعبان|رمضان|شوال|ذی‌)"
 expect_not "no Latin Persian month names" "(Farvardin|Ordibehesht|Khordad|Mordad|Shahrivar|Aban|Azar|Bahman|Esfand|Muharram|Jumada|Sha'ban)"
-expect "month grid days are TalkBack items" "^(Saturday|Sunday|Monday|Tuesday|Wednesday|Thursday|Friday), .*, today"
+expect "month grid days are TalkBack items" "^(Saturday|Sunday|Monday|Tuesday|Wednesday|Thursday|Friday), .*, Today$"
 scroll_to "This month"
 expect "Persian occasion text" "[آ-ی]{4}"
 shot 15l_calendar_month_list 1
