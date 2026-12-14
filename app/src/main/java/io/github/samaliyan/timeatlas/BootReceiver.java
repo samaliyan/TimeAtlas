@@ -20,7 +20,13 @@ public final class BootReceiver extends BroadcastReceiver {
             });
             return;
         }
+        final boolean updated = Intent.ACTION_MY_PACKAGE_REPLACED.equals(a);
         Background.run(this, () -> {
+            if (updated) {
+                WidgetProvider.restyle(c);
+                CalendarWidget.rebuildAll(c);
+                CityClockProvider.updateAll(c);
+            }
             Reminders.rescheduleAll(c);
             WeatherJob.sync(c);
             Reminders.scheduleNewDay(c);

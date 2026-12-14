@@ -59,6 +59,20 @@ public final class CalendarWidget extends AppWidgetProvider {
         Reminders.scheduleNewDay(c);
     }
 
+    /** After an app update: build the widgets from scratch, so nothing from the old version stays. */
+    static void rebuildAll(Context c) {
+        AppWidgetManager m = AppWidgetManager.getInstance(c);
+        if (m == null) return;
+        for (int id : m.getAppWidgetIds(new ComponentName(c, CalendarWidget.class))) {
+            try {
+                m.updateAppWidget(id, new RemoteViews(c.getPackageName(), R.layout.widget_loading));
+            } catch (RuntimeException ignored) {
+                // the real update below still runs
+            }
+            update(c, m, id);
+        }
+    }
+
     private static void update(Context c, AppWidgetManager m, int id) {
         try {
             m.updateAppWidget(id, build(c));
@@ -90,8 +104,12 @@ public final class CalendarWidget extends AppWidgetProvider {
         v.setTextViewText(R.id.cal_title, title);
         v.setTextViewText(R.id.cal_sub, CalendarData.otherMonths(first, last, greg).split("  ·  ")[0]);
         for (int i = 0; i < 7; i++) {
-            v.setTextViewText(HEADS[i], CalendarData.EN_WEEKDAYS[i]);
-            color(v, HEADS[i], i == 6 ? R.color.widget_red : R.color.widget_sub, c);
+            if (Build.VERSION.SDK_INT >= 31) {
+                v.setTextViewText(HEADS[i], CalendarData.EN_WEEKDAYS[i]);
+                v.setColorStateList(HEADS[i], "setTextColor", i == 6 ? R.color.widget_red : R.color.widget_sub);
+            } else {
+                v.setTextViewText(HEADS[i], i == 6 ? red(CalendarData.EN_WEEKDAYS[i]) : CalendarData.EN_WEEKDAYS[i]);
+            }
         }
         int start = CalendarData.column(first);
         int rowsNeeded = (start + len + 6) / 7;
@@ -111,8 +129,13 @@ public final class CalendarWidget extends AppWidgetProvider {
             int k = sb.length();
             sb.append(b);
             sb.setSpan(new RelativeSizeSpan(0.62f), k, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            v.setTextViewText(CELLS[i], sb);
-            color(v, CELLS[i], CalendarData.red(occ, date) ? R.color.widget_red : R.color.widget_text, c);
+            boolean isRed = CalendarData.red(occ, date);
+            if (Build.VERSION.SDK_INT >= 31) {
+                v.setTextViewText(CELLS[i], sb);
+                v.setColorStateList(CELLS[i], "setTextColor", isRed ? R.color.widget_red : R.color.widget_text);
+            } else {
+                v.setTextViewText(CELLS[i], isRed ? red(sb) : sb);
+            }
             v.setInt(CELLS[i], "setBackgroundResource", date.equals(today) ? R.drawable.cal_today_bg : 0);
             v.setContentDescription(CELLS[i], CalendarData.labels(date)[0] + ", " + CalendarData.labels(date)[1]);
         }
@@ -131,10 +154,14 @@ public final class CalendarWidget extends AppWidgetProvider {
         return v;
     }
 
-    /** Text colour from a resource: resolved by the launcher on Android 12+ (follows dark mode by itself). */
-    private static void color(RemoteViews v, int id, int colorRes, Context c) {
-        if (Build.VERSION.SDK_INT >= 31) v.setColorStateList(id, "setTextColor", colorRes);
-        else v.setTextColor(id, c.getColor(colorRes));
+    /**
+     * Before Android 12 a widget cannot take a colour resource from code. So the text keeps the colour of
+     * the layout (which follows dark mode by itself) and only red days get a fixed red that reads on both.
+     */
+    private static CharSequence red(CharSequence text) {
+        SpannableStringBuilder sb = new SpannableStringBuilder(text);
+        sb.setSpan(new android.text.style.ForegroundColorSpan(0xFFE5483D), 0, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        return sb;
     }
 
 }

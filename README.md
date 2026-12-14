@@ -12,9 +12,9 @@ A light, offline world clock for Android that answers the question most clock ap
 - **Calendar** — week, month and year in Persian or Gregorian months, with the Persian, Gregorian and Hijri date of every day; all of Iran's official occasions and holidays (lunar ones included), international days, ancient Iranian festivals, other countries' holidays and your phone's events; a date converter and a month widget. Occasion data: [persian-calendar/events](https://github.com/persian-calendar/events) (CC0), from the University of Tehran's official calendar.
 - **Meeting planner** — every city's working day as a bar; see when everyone is at work (or the least bad time), pick a time and send it to the main screen. Working hours and days off are editable per city.
 - **Holidays and calendars** — public holidays, weekends and upcoming clock changes under each city; the Persian (Jalali) date in the app and on widgets. Iran's holidays are calculated from the official calendar (lunar dates follow the official month starts from 1430 to 1449 AH, about 2008–2028; outside that range they are calculated and marked approximate); other countries come from [Nager.Date](https://date.nager.at/).
-- **Reminders** at another city's time, optionally added to your calendar; **alerts** before clock changes and for severe weather that most sources agree on.
+- **Reminders** at another city's time (tap one to change it), optionally added to your calendar; **alerts** before clock changes and for severe weather that most sources agree on.
 - **City clock widget** — one city with an analog clock (Android 12+), date and weather; your own **names** for cities; **sunrise and sunset** in the weather screen.
-- **Share** the converted times as text, **12/24-hour** and **light/dark** theme, drag to reorder, long-press a city to make it home.
+- **Share** the converted times as text, **12/24-hour** and **light/dark** theme, drag to reorder, the ⋮ button (or a long press) on a city for its menu. Works with TalkBack, including the calendar grid and the planner.
 - **Updates itself** from this repository's Releases (asks first; Android shows its own install confirmation).
 
 | Live | 5 PM in Melbourne, everywhere | Widget | Dark, 12-hour |

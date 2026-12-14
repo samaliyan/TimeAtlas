@@ -117,7 +117,22 @@ public final class TimeMath {
     public static long floorMillis(long epochMillis, ZoneId zone, int stepMinutes) {
         long off = offsetSeconds(zone, Instant.ofEpochMilli(epochMillis)) * 1000L;
         long step = stepMinutes * 60_000L;
-        return Math.floorDiv(epochMillis + off, step) * step - off;
+        long r = Math.floorDiv(epochMillis + off, step) * step - off;
+        if (offsetSeconds(zone, Instant.ofEpochMilli(r)) * 1000L == off) return r;
+        // A clock change lies between (e.g. Lord Howe's 30-minute change): take the latest moment at or
+        // before the instant whose local clock shows a step boundary.
+        java.time.LocalDateTime l = Instant.ofEpochMilli(epochMillis).atZone(zone).toLocalDateTime();
+        long minuteOfDay = l.getHour() * 60L + l.getMinute();
+        java.time.LocalDateTime b = l.toLocalDate().atStartOfDay().plusMinutes(minuteOfDay - minuteOfDay % stepMinutes);
+        for (int i = 0; i < 4; i++, b = b.minusMinutes(stepMinutes)) {
+            long best = Long.MIN_VALUE;
+            for (java.time.ZoneOffset o : zone.getRules().getValidOffsets(b)) {
+                long t = b.toInstant(o).toEpochMilli();
+                if (t <= epochMillis) best = Math.max(best, t);
+            }
+            if (best != Long.MIN_VALUE) return best;
+        }
+        return r;
     }
 
     // ------------------------------------------------------------------ formatting

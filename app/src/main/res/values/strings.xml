@@ -258,7 +258,6 @@
     <string name="persian">Persian</string>
     <string name="gregorian">Gregorian</string>
     <string name="hijri">Hijri</string>
-    <string name="selected_day">Selected day</string>
     <string name="this_month">This month</string>
     <string name="nothing_this_month">No occasions this month</string>
     <string name="no_occasions">No occasions</string>
@@ -292,4 +291,13 @@
     <string name="in_city">in %1$s</string>
     <string name="convert">Convert</string>
     <string name="update_downloading">The update is still downloading</string>
+    <plurals name="holidays_count">
+        <item quantity="one">%d holiday</item>
+        <item quantity="other">%d holidays</item>
+    </plurals>
+    <string name="planner_city_hint">Double tap to change its working hours. Scroll to move the time.</string>
+    <string name="change_reminder">Change reminder</string>
+    <string name="edit_reminder">Change reminder %1$s</string>
+    <string name="change_time">Change time</string>
+    <string name="city_options">Options for %1$s</string>
 </resources>

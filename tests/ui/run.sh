@@ -37,6 +37,7 @@ scroll_to() { for i in 1 2 3 4 5 6; do [ -n "$(nfind "$1" "${2:-}")" ] && return
 clear_field() { adb shell input keyevent KEYCODE_MOVE_END; for i in $(seq 1 30); do adb shell input keyevent KEYCODE_DEL; done; }
 JALALI='(Farvardin|Ordibehesht|Khordad|Tir|Mordad|Shahrivar|Mehr|Aban|Azar|Dey|Bahman|Esfand)'
 
+rotate() { adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation "$1"; sleep 2.5; }
 launch() { adb shell am start --activity-clear-top -n "$PKG/.MainActivity" > /dev/null; sleep 3; }   # back to the main screen (no -W: it can wait forever when the activity is only brought to front)
 
 log "API $API"
@@ -121,7 +122,10 @@ expect "New York"; expect "Washington, D.C."
 back; back
 launch
 
-# 8. Long press → set London as home
+# 8. The ⋮ button and a long press open the same city menu → set London as home
+tap "Options for London"
+expect "Set as home city"
+back
 longpress "London"
 shot 11_row_menu
 tap "Set as home city"
@@ -148,6 +152,11 @@ tap "Rename"
 clear_field
 adb shell input text Office
 shot 15b_rename_dialog 0.8
+rotate 1                                       # the dialog and the typed name survive turning the phone
+shot 15b2_rename_rotated 0.5
+expect "rename text after rotation" "^Office$"
+rotate 0
+expect "rename text after rotating back" "^Office$"
 tap_any "Save" "SAVE"
 shot 15c_renamed 1
 expect "Office"
@@ -158,6 +167,9 @@ longpress "Tehran"
 tap "Working hours"
 shot 15d_working_hours 1
 expect "Days off"; expect "Starts"; expect "Ends"
+rotate 1
+expect "working hours after rotation" "^Days off$"
+rotate 0
 tap_any "Save" "SAVE"
 
 # 9d. Meeting planner: shared hours, next day, use the time on the main screen
@@ -167,7 +179,8 @@ shot 15e_planner 1.5
 expect "planner result" "^(Everyone is at work|No shared working hours)$"
 tap "Next day"
 shot 15f_planner_next_day 1
-expect "planner bars describe every city" "Office [0-9]"
+expect "planner bars describe every city" "^Office [0-9]"
+expect "planner city is a TalkBack item" "change its working hours"
 tap "Use this time"
 shot 15g_planner_used 1.5
 expect "Converting from London"
@@ -177,15 +190,32 @@ tap "Add reminder"
 shot 15h_reminder_dialog 1
 expect "Notify me"; expect "Also add to my calendar"
 adb shell input text Call
+rotate 1
+shot 15h2_reminder_rotated 0.5
+expect "reminder title after rotation" "^Call$"
+rotate 0
 tap_any "Save" "SAVE"
 maybe_tap "Allow" "ALLOW"
 sleep 1
 tap "More options"
 tap "Reminders"
 shot 15i_reminders 1
-expect "Call"
+expect "reminder row" "^Change reminder Call, "
 expect "reminder time" ' here'
-tap "Delete reminder Call"
+tap "Change reminder Call" "^Change reminder Call"   # tap a reminder to change it
+shot 15i2_reminder_change 1.5
+expect "change dialog" "^Change reminder$"
+expect "change keeps the title" "^Call$"
+tap "Call"
+clear_field
+adb shell input text Meet
+tap_any "Save" "SAVE"
+sleep 1
+tap "More options"
+tap "Reminders"
+expect "changed reminder" "^Change reminder Meet, "
+expect_not "old reminder gone" "^Change reminder Call, "
+tap "Delete reminder Meet"
 shot 15j_reminder_deleted 1
 expect "No reminders"
 back
@@ -198,6 +228,7 @@ shot 15k_calendar_month 1.5
 expect "Persian month title" "$MONTHS"
 expect "Persian weekday" "^(شنبه|یکشنبه|دوشنبه|سه‌شنبه|چهارشنبه|پنجشنبه|جمعه)$"
 expect "Hijri date" "(Muharram|Safar|Rabi|Jumada|Rajab|Sha'ban|Ramadan|Shawwal|Dhu al)"
+expect "month grid days are TalkBack items" "^(Saturday|Sunday|Monday|Tuesday|Wednesday|Thursday|Friday), .*, today"
 scroll_to "This month"
 expect "Persian occasion text" "[آ-ی]{4}"
 shot 15l_calendar_month_list 1
@@ -220,12 +251,16 @@ shot 15m2_calendar_week_end 1
 tap "Year"
 shot 15n_calendar_year 1
 expect "year hint" "^Tap a month"
+expect "year months are TalkBack items" "^(Farvardin|Ordibehesht|Khordad)(, [0-9]+ holidays?)?$"
 tap "Month"
 tap "Convert a date"
 shot 15o_convert_date 1
 expect "converter" "^(Go to date|GO TO DATE)$"
 tap_any "Hijri" "HIJRI"
 shot 15p_convert_hijri 1
+rotate 1
+expect "converter after rotation" "^(Go to date|GO TO DATE)$"
+rotate 0
 tap_any "Go to date" "GO TO DATE"
 tap "More options"
 tap "Gregorian months"

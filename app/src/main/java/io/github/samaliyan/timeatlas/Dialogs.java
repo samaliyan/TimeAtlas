@@ -5,6 +5,7 @@ import android.app.AlertDialog;
 import android.app.TimePickerDialog;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Bundle;
 import android.provider.Settings;
 import android.text.InputType;
 import android.view.Gravity;
@@ -26,11 +27,16 @@ final class Dialogs {
 
     /** Rename a city (the label is used everywhere: list, widgets, share text, reminders). */
     static void rename(Activity a, Ui ui, Store store, City city, Runnable done) {
+        rename(a, ui, store, city, null, null, done);
+    }
+
+    /** {@code text}: what was typed before a rotation (null = the current name). */
+    static void rename(Activity a, Ui ui, Store store, City city, String text, DialogKeeper keep, Runnable done) {
         EditText input = new EditText(a);
         input.setSingleLine(true);
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
         input.setHint(R.string.rename_hint);
-        input.setText(store.label(city));
+        input.setText(text != null ? text : store.label(city));
         input.setSelection(input.getText().length());
         input.setTextColor(ui.text);
         input.setHintTextColor(ui.sub);
@@ -53,13 +59,29 @@ final class Dialogs {
         d.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
         d.show();
         input.requestFocus();
+        if (keep != null) keep.track(d, () -> {
+            Bundle st = DialogKeeper.of("rename");
+            st.putString("city", city.key());
+            st.putString("text", input.getText().toString());
+            return st;
+        });
     }
 
     /** Working hours and days off of a city (used by the meeting planner and the holiday notes). */
     static void workHours(Activity a, Ui ui, Store store, City city, boolean h24, Runnable done) {
+        workHours(a, ui, store, city, h24, null, null, done);
+    }
+
+    /** {@code was}: the dialog's values before a rotation (null = the stored hours). */
+    static void workHours(Activity a, Ui ui, Store store, City city, boolean h24, Bundle was, DialogKeeper keep, Runnable done) {
         final Planner.WorkWeek cur = store.workWeek(city);
-        final int[] start = {cur.startMin}, end = {cur.endMin};
-        final Set<DayOfWeek> off = cur.weekend.isEmpty() ? EnumSet.noneOf(DayOfWeek.class) : EnumSet.copyOf(cur.weekend);
+        final int[] start = {was != null ? was.getInt("start") : cur.startMin}, end = {was != null ? was.getInt("end") : cur.endMin};
+        final Set<DayOfWeek> off = EnumSet.noneOf(DayOfWeek.class);
+        if (was != null) {
+            for (DayOfWeek d : DayOfWeek.values()) if ((was.getInt("off") & (1 << d.ordinal())) != 0) off.add(d);
+        } else {
+            off.addAll(cur.weekend);
+        }
 
         LinearLayout box = new LinearLayout(a);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -97,6 +119,7 @@ final class Dialogs {
             cb.setTextColor(ui.text);
             cb.setButtonTintList(android.content.res.ColorStateList.valueOf(ui.accent));
             cb.setChecked(off.contains(d));
+            cb.setSaveEnabled(false);              // the dialog restores the days itself after a rotation
             cb.setOnCheckedChangeListener((v, on) -> {
                 if (on) off.add(d);
                 else off.remove(d);
@@ -135,6 +158,16 @@ final class Dialogs {
             });
         });
         d.show();
+        if (keep != null) keep.track(d, () -> {
+            Bundle st = DialogKeeper.of("hours");
+            st.putString("city", city.key());
+            st.putInt("start", start[0]);
+            st.putInt("end", end[0]);
+            int bits = 0;
+            for (DayOfWeek x : off) bits |= 1 << x.ordinal();
+            st.putInt("off", bits);
+            return st;
+        });
     }
 
     private static LinearLayout timeRow(Activity a, Ui ui, int label, TextView btn) {

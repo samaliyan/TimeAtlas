@@ -47,7 +47,7 @@ import java.util.List;
 public final class MainActivity extends Activity {
     private static final String S_CUSTOM = "custom", S_ANCHOR = "anchor", S_EDIT = "edit";
     private static final int REQ_PLANNER = 7;
-    static final String EXTRA_ADD_REMINDER = "add_reminder";
+    static final String EXTRA_ADD_REMINDER = "add_reminder", EXTRA_EDIT_REMINDER = "edit_reminder";
     private static final int[] LEADS = {0, 5, 15, 30, 60};
     private static final int[] LEAD_NAMES = {R.string.lead_0, R.string.lead_5, R.string.lead_15, R.string.lead_30, R.string.lead_60};
 
@@ -73,6 +73,8 @@ public final class MainActivity extends Activity {
     private ImageButton addBtn, menuBtn, shareBtn, bellBtn, calBtn;
     private LinearLayout undoBar;
     private View tipView, panelHost;
+    private final DialogKeeper dialogs = new DialogKeeper();
+    private Bundle reopen;                 // a dialog to show again after a rotation
     private TextView undoText, undoBtn;
     private long stoppedAt = -1;           // when the app went to the background (to come back to "Now")
     private TimeRulerView ruler;
@@ -105,6 +107,11 @@ public final class MainActivity extends Activity {
         if (customMs >= 0) ruler.setTime(customMs);     // after rotation or a theme change: keep the chosen moment
         updater = new Updater(this, ui);
         if (saved == null) Updater.cleanup(this);
+        reopen = DialogKeeper.restored(saved);
+        if (saved != null && getIntent() != null) {      // already handled before the rotation
+            getIntent().removeExtra(EXTRA_ADD_REMINDER);
+            getIntent().removeExtra(EXTRA_EDIT_REMINDER);
+        }
         if (Updater.isDownloading()) Toast.makeText(this, R.string.update_downloading, Toast.LENGTH_SHORT).show();
         wxRepo = WeatherRepo.get(this);
         holidays = HolidayRepo.get(this);
@@ -129,6 +136,11 @@ public final class MainActivity extends Activity {
         reload();
         handleIntent(getIntent());
         Updater.resumePending(this);
+        if (reopen != null) {
+            Bundle b = reopen;
+            reopen = null;
+            reopenDialog(b);
+        }
         if (weatherOn) wxRepo.refresh(cities, false);
         holidays.refresh(cities);
         Reminders.rescheduleAll(this);     // alarms are lost on force-stop / some battery savers; cheap to set again
@@ -161,11 +173,17 @@ public final class MainActivity extends Activity {
         handleIntent(intent);
     }
 
-    /** "Add reminder" from the Reminders screen opens the time picker here. */
+    /** "Add reminder" / a tapped reminder on the Reminders screen continue here. */
     private void handleIntent(Intent intent) {
-        if (intent != null && intent.getBooleanExtra(EXTRA_ADD_REMINDER, false)) {
+        if (intent == null) return;
+        if (intent.getBooleanExtra(EXTRA_ADD_REMINDER, false)) {
             intent.removeExtra(EXTRA_ADD_REMINDER);
             if (!cities.isEmpty()) addReminder();
+        }
+        long edit = intent.getLongExtra(EXTRA_EDIT_REMINDER, -1);
+        if (edit >= 0) {
+            intent.removeExtra(EXTRA_EDIT_REMINDER);
+            if (!cities.isEmpty()) editReminder(edit);
         }
     }
 
@@ -193,6 +211,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         updater.destroy();
+        dialogs.close();
         super.onDestroy();
     }
 
@@ -201,6 +220,7 @@ public final class MainActivity extends Activity {
         out.putLong(S_CUSTOM, customMs);
         out.putString(S_ANCHOR, anchorKey);
         out.putBoolean(S_EDIT, editMode);
+        dialogs.save(out);
     }
 
     @SuppressWarnings("deprecation")
@@ -418,7 +438,7 @@ public final class MainActivity extends Activity {
         final LinearLayout root;
         final TextView name, sub, time, day, note;
         final ImageView dayIcon, handle;
-        final ImageButton remove;
+        final ImageButton remove, more;
         final LinearLayout right, wx;
         final ImageView wxIcon;
         final TextView wxTemp;
@@ -503,6 +523,17 @@ public final class MainActivity extends Activity {
             rp.leftMargin = ui.dp(12);
             root.addView(right, rp);
 
+            // Same menu as a long press, for people who don't know about long presses.
+            more = ui.iconButton(Icons.Kind.MORE, ui.sub, getString(R.string.city_options, store.label(c)));
+            more.setPadding(ui.dp(6), ui.dp(12), ui.dp(6), ui.dp(12));
+            more.setOnClickListener(v -> {
+                if (!editMode) showRowMenu(this, more);
+            });
+            LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(ui.dp(32), ui.dp(48));
+            mlp.leftMargin = ui.dp(4);
+            mlp.rightMargin = -ui.dp(12);
+            root.addView(more, mlp);
+
             handle = new ImageView(MainActivity.this);
             handle.setImageDrawable(Icons.of(Icons.Kind.DRAG, ui.sub));
             handle.setPadding(ui.dp(10), ui.dp(10), ui.dp(10), ui.dp(10));
@@ -525,6 +556,7 @@ public final class MainActivity extends Activity {
             remove.setVisibility(e ? View.VISIBLE : View.GONE);
             handle.setVisibility(e ? View.VISIBLE : View.GONE);
             right.setVisibility(e ? View.GONE : View.VISIBLE);
+            more.setVisibility(e ? View.GONE : View.VISIBLE);
             if (e) {
                 wx.setVisibility(View.GONE);
                 note.setVisibility(View.GONE);
@@ -694,30 +726,62 @@ public final class MainActivity extends Activity {
     }
 
     private void pickTime(City city) {
-        pickTime(city, null);
+        pickTime(city, null, -1, -1);
     }
 
-    /** Time picker for a city; {@code then} runs after the new moment is set. */
-    private void pickTime(City city, Runnable then) {
+    /**
+     * Time picker for a city. {@code reminder}: the reminder dialog to show next with this content (null = none).
+     * {@code hour}/{@code minute}: values to show again after a rotation (-1 = the shown time).
+     */
+    private void pickTime(City city, Bundle reminder, int hour, int minute) {
         if (city == null) return;
         final ZonedDateTime cur = shownInstant().atZone(ZoneId.of(city.zoneId));
         TimePickerDialog d = new TimePickerDialog(this, ui.pickerTheme(), (v, h, m) -> {
             anchorKey = city.key();
             setLocal(city, cur.toLocalDate(), LocalTime.of(h, m));
-            if (then != null) then.run();
-        }, cur.getHour(), cur.getMinute(), h24);
+            if (reminder != null) {
+                // A time earlier than now means tomorrow.
+                if (customMs >= 0 && customMs <= System.currentTimeMillis()) {
+                    ZonedDateTime t = Instant.ofEpochMilli(customMs).atZone(ZoneId.of(city.zoneId));
+                    setLocal(city, t.toLocalDate().plusDays(1), t.toLocalTime());
+                }
+                showReminderDialog(reminder);
+            }
+        }, hour >= 0 ? hour : cur.getHour(), minute >= 0 ? minute : cur.getMinute(), h24);
         d.setTitle(getString(R.string.time_in, store.label(city)));
         d.show();
+        dialogs.track(d, () -> {
+            Bundle st = DialogKeeper.of("time");
+            Bundle in = d.onSaveInstanceState();
+            st.putString("city", city.key());
+            if (reminder != null) st.putBundle("reminder", reminder);
+            st.putInt("hour", in.getInt("hour", cur.getHour()));
+            st.putInt("minute", in.getInt("minute", cur.getMinute()));
+            return st;
+        });
     }
 
     private void pickDate() {
+        pickDate(null);
+    }
+
+    private void pickDate(Bundle initial) {
         final City city = anchor();
         if (city == null) return;
         final ZonedDateTime cur = shownInstant().atZone(ZoneId.of(city.zoneId));
         DatePickerDialog d = new DatePickerDialog(this, ui.pickerTheme(), (v, y, mo, dd) ->
                 setLocal(city, LocalDate.of(y, mo + 1, dd), cur.toLocalTime().withSecond(0).withNano(0)),
                 cur.getYear(), cur.getMonthValue() - 1, cur.getDayOfMonth());
+        if (initial != null) d.updateDate(initial.getInt("y"), initial.getInt("m"), initial.getInt("d"));
         d.show();
+        dialogs.track(d, () -> {
+            Bundle st = DialogKeeper.of("date");
+            android.widget.DatePicker p = d.getDatePicker();
+            st.putInt("y", p.getYear());
+            st.putInt("m", p.getMonth());
+            st.putInt("d", p.getDayOfMonth());
+            return st;
+        });
     }
 
     /** Sets "this local date and time in this city" as the selected moment and explains DST adjustments. */
@@ -768,20 +832,32 @@ public final class MainActivity extends Activity {
         City city = anchor();
         if (city == null) return;
         if (customMs < 0) {
-            pickTime(city, () -> {
-                // A time earlier than now (picked from "now") means tomorrow.
-                if (customMs >= 0 && customMs <= System.currentTimeMillis()) {   // now or earlier today = tomorrow
-                    ZonedDateTime t = Instant.ofEpochMilli(customMs).atZone(ZoneId.of(city.zoneId));
-                    setLocal(city, t.toLocalDate().plusDays(1), t.toLocalTime());
-                }
-                showReminderDialog();
-            });
+            pickTime(city, new Bundle(), -1, -1);
             return;
         }
-        showReminderDialog();
+        showReminderDialog(null);
     }
 
-    private void showReminderDialog() {
+    /** Opens a saved reminder to change it: its time and city on the main screen, then the dialog. */
+    private void editReminder(long id) {
+        Reminder r = null;
+        for (Reminder x : store.reminders()) if (x.id == id) r = x;
+        if (r == null) return;
+        if (find(r.cityKey) != null) anchorKey = r.cityKey;
+        customMs = r.atMillis;
+        refresh();
+        ruler.setTime(customMs);
+        Bundle was = new Bundle();
+        was.putString("title", r.title);
+        int lead = 0;
+        for (int i = 0; i < LEADS.length; i++) if (LEADS[i] == r.leadMinutes) lead = i;
+        was.putInt("lead", lead);
+        was.putLong("edit", r.id);
+        showReminderDialog(was);
+    }
+
+    /** {@code was}: the dialog's content before a rotation, or a reminder being changed ("edit" = its id). */
+    private void showReminderDialog(Bundle was) {
         final City city = anchor();
         if (city == null) return;
         final long at = shownInstant().toEpochMilli();
@@ -818,8 +894,11 @@ public final class MainActivity extends Activity {
         TextView leadLabel = ui.line(15, ui.text, Ui.REGULAR);
         leadLabel.setText(R.string.notify_me);
         leadRow.addView(leadLabel, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        final int[] lead = {0};
-        final TextView leadBtn = ui.pill(getString(LEAD_NAMES[0]), false);
+        final int[] lead = {was != null ? Math.max(0, Math.min(LEADS.length - 1, was.getInt("lead"))) : 0};
+        final long editing = was != null ? was.getLong("edit", -1) : -1;
+        if (was != null) title.setText(was.getString("title", ""));
+        title.setSaveEnabled(false);
+        final TextView leadBtn = ui.pill(getString(LEAD_NAMES[lead[0]]), false);
         leadBtn.setOnClickListener(v -> {
             PopupMenu m = new PopupMenu(popupContext(), leadBtn);
             for (int i = 0; i < LEADS.length; i++) m.getMenu().add(0, i, i, LEAD_NAMES[i]);
@@ -836,10 +915,20 @@ public final class MainActivity extends Activity {
         calendar.setText(R.string.add_to_calendar);
         calendar.setTextColor(ui.text);
         calendar.setButtonTintList(android.content.res.ColorStateList.valueOf(ui.accent));
+        calendar.setChecked(was != null && was.getBoolean("cal"));
+        calendar.setSaveEnabled(false);
         box.addView(calendar);
 
-        new android.app.AlertDialog.Builder(this, ui.dialogTheme())
-                .setTitle(R.string.add_reminder)
+        final java.util.function.Supplier<Bundle> state = () -> {
+            Bundle st = DialogKeeper.of("reminder");
+            st.putString("title", title.getText().toString());
+            st.putInt("lead", lead[0]);
+            st.putBoolean("cal", calendar.isChecked());
+            st.putLong("edit", editing);
+            return st;
+        };
+        android.app.AlertDialog dlg = new android.app.AlertDialog.Builder(this, ui.dialogTheme())
+                .setTitle(editing >= 0 ? R.string.change_reminder : R.string.add_reminder)
                 .setView(box)
                 .setPositiveButton(R.string.save, (d, w) -> {
                     if (at <= System.currentTimeMillis()) {
@@ -849,6 +938,7 @@ public final class MainActivity extends Activity {
                     String t = title.getText().toString().trim();
                     Reminder r = new Reminder(System.currentTimeMillis(), t, at, LEADS[lead[0]], city.key(),
                             store.hasLabel(city) ? place : "");
+                    if (editing >= 0) Reminders.remove(this, editing);
                     Reminders.add(this, r);
                     if (calendar.isChecked()) addToCalendar(t.isEmpty() ? getString(R.string.reminder) : t, at, city);
                     if (Build.VERSION.SDK_INT >= 33 && !store.askedNotificationPermission()) Notifier.askOnce(this, store);
@@ -856,7 +946,45 @@ public final class MainActivity extends Activity {
                     Toast.makeText(this, R.string.reminder_set, Toast.LENGTH_SHORT).show();
                 })
                 .setNegativeButton(R.string.cancel, null)
+                .setNeutralButton(R.string.change_time, (d, w) -> pickTime(city, state.get(), -1, -1))
                 .show();
+        dialogs.track(dlg, state);
+    }
+
+    /** Shows again the dialog that was open before a rotation or theme change. */
+    private void reopenDialog(Bundle b) {
+        String type = b.getString("type", "");
+        City city = find(b.getString("city"));
+        switch (type) {
+            case "rename":
+                if (city != null) Dialogs.rename(this, ui, store, city, b.getString("text"), dialogs, this::afterRename);
+                break;
+            case "hours":
+                if (city != null) Dialogs.workHours(this, ui, store, city, h24, b, dialogs, () -> afterHours(city));
+                break;
+            case "time":
+                if (city != null) pickTime(city, b.getBundle("reminder"), b.getInt("hour"), b.getInt("minute"));
+                break;
+            case "date":
+                pickDate(b);
+                break;
+            case "reminder":
+                showReminderDialog(b);
+                break;
+            default:
+                break;
+        }
+    }
+
+    private void afterRename() {
+        rebuildRows();
+        WidgetProvider.updateAll(this);
+        CityClockProvider.updateAll(this);
+    }
+
+    private void afterHours(City city) {
+        for (Row r : rows) if (r.city.equals(city)) r.noteDate = null;
+        refresh();
     }
 
     private void addToCalendar(String title, long at, City city) {
@@ -911,7 +1039,11 @@ public final class MainActivity extends Activity {
     }
 
     private void showRowMenu(Row row) {
-        PopupMenu m = new PopupMenu(popupContext(), row.name);
+        showRowMenu(row, row.name);
+    }
+
+    private void showRowMenu(Row row, View at) {
+        PopupMenu m = new PopupMenu(popupContext(), at, Gravity.END);
         int idx = cities.indexOf(row.city);
         if (!row.city.equals(home)) m.getMenu().add(0, 1, 0, R.string.set_home);
         if (idx > 0) m.getMenu().add(0, 4, 1, R.string.move_up);
@@ -940,17 +1072,10 @@ public final class MainActivity extends Activity {
                     openWeather(row.city);
                     break;
                 case 7:
-                    Dialogs.rename(this, ui, store, row.city, () -> {
-                        rebuildRows();
-                        WidgetProvider.updateAll(this);
-                        CityClockProvider.updateAll(this);
-                    });
+                    Dialogs.rename(this, ui, store, row.city, null, dialogs, this::afterRename);
                     break;
                 case 8:
-                    Dialogs.workHours(this, ui, store, row.city, h24, () -> {
-                        row.noteDate = null;
-                        refresh();
-                    });
+                    Dialogs.workHours(this, ui, store, row.city, h24, null, dialogs, () -> afterHours(row.city));
                     break;
                 default:
                     removeCity(row.city);

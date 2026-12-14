@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.5 — 2026-12-14
+
+- Turning the phone no longer closes an open window: a reminder you are typing, a new city name, working hours, the time and date pickers and the date converter stay open with what you entered.
+- Tap a reminder to change it (title, alert, time). The change window has a "Change time" button.
+- Each city has a ⋮ button with the same menu as a long press.
+- TalkBack can now pick a day in the month, a month in the year view, and a city in the meeting planner, and move the planner time by scrolling.
+- Calendar widget on Android 8–11 follows a switch to dark mode, and is redrawn after an app update.
+- The time ruler ticks are correct for Lord Howe Island (30-minute daylight saving).
+
 ## 1.4 — 2026-12-14
 
 Fixes and polish after an independent review.

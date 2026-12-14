@@ -22,6 +22,7 @@ public final class CoreTest {
     private static int passed = 0, failed = 0;
 
     public static void main(String[] args) {
+        floorAllZones();
         cityData();
         search();
         offsets();
@@ -264,6 +265,28 @@ public final class CoreTest {
     static void contains(CityDb db, String q, String expected) {
         boolean ok = db.search(q).stream().anyMatch(c -> c.name.equals(expected));
         check(ok, "search '" + q + "' includes " + expected);
+    }
+
+    /** Every zone, around every 2026 clock change, minute by minute: the floor is on the local step and not later. */
+    static void floorAllZones() {
+        int bad = 0, n = 0;
+        for (String id : java.time.ZoneId.getAvailableZoneIds()) {
+            java.time.ZoneId z = java.time.ZoneId.of(id);
+            java.time.zone.ZoneOffsetTransition tr = z.getRules().nextTransition(java.time.Instant.parse("2026-01-01T00:00:00Z"));
+            for (int k = 0; k < 2 && tr != null && tr.getInstant().isBefore(java.time.Instant.parse("2027-01-01T00:00:00Z")); k++) {
+                long c = tr.getInstant().toEpochMilli();
+                for (long t = c - 3 * 3_600_000L; t <= c + 3 * 3_600_000L; t += 60_000L) {
+                    for (int step : new int[]{15, 30, 60}) {
+                        long f = TimeMath.floorMillis(t, z, step);
+                        java.time.ZonedDateTime l = java.time.Instant.ofEpochMilli(f).atZone(z);
+                        n++;
+                        if (f > t || (l.getHour() * 60 + l.getMinute()) % step != 0 || l.getSecond() != 0 || t - f >= step * 60_000L + 3_600_000L) bad++;
+                    }
+                }
+                tr = z.getRules().nextTransition(tr.getInstant());
+            }
+        }
+        check(bad == 0, "floor to 15/30/60 min around every 2026 clock change in every zone (" + n + " cases, " + bad + " wrong)");
     }
 
     static void check(boolean ok, String what) {

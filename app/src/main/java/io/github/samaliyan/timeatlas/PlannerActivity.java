@@ -63,6 +63,22 @@ public final class PlannerActivity extends Activity {
         if (at >= 0) selected = Planner.quarter(at);
         setContentView(build());
         update();
+        Bundle b = DialogKeeper.restored(saved);
+        if (b != null) {
+            if ("date".equals(b.getString("type"))) pickDate(b);
+            else if ("hours".equals(b.getString("type"))) {
+                for (City c : cities) {
+                    if (c.key().equals(b.getString("city"))) Dialogs.workHours(this, ui, store, c, h24, b, dialogs, this::update);
+                }
+            }
+        }
+    }
+
+    private final DialogKeeper dialogs = new DialogKeeper();
+
+    @Override protected void onDestroy() {
+        dialogs.close();
+        super.onDestroy();
     }
 
     @Override protected void onResume() {
@@ -79,6 +95,7 @@ public final class PlannerActivity extends Activity {
     @Override protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
         out.putLong("sel", selected >= 0 ? selected : date.atTime(12, 0).atZone(homeZone).toInstant().toEpochMilli());
+        dialogs.save(out);
     }
 
     private View build() {
@@ -166,7 +183,7 @@ public final class PlannerActivity extends Activity {
             }
 
             @Override public void onCityClicked(int i) {
-                Dialogs.workHours(PlannerActivity.this, ui, store, cities.get(i), h24, PlannerActivity.this::update);
+                Dialogs.workHours(PlannerActivity.this, ui, store, cities.get(i), h24, null, dialogs, PlannerActivity.this::update);
             }
         });
         card.addView(bars, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -217,8 +234,21 @@ public final class PlannerActivity extends Activity {
     }
 
     private void pickDate() {
-        new DatePickerDialog(this, ui.pickerTheme(), (v, y, m, d) -> goTo(LocalDate.of(y, m + 1, d)),
-                date.getYear(), date.getMonthValue() - 1, date.getDayOfMonth()).show();
+        pickDate(null);
+    }
+
+    private void pickDate(Bundle was) {
+        DatePickerDialog dp = new DatePickerDialog(this, ui.pickerTheme(), (v, y, m, d) -> goTo(LocalDate.of(y, m + 1, d)),
+                date.getYear(), date.getMonthValue() - 1, date.getDayOfMonth());
+        if (was != null) dp.updateDate(was.getInt("y"), was.getInt("m"), was.getInt("d"));
+        dp.show();
+        dialogs.track(dp, () -> {
+            Bundle st = DialogKeeper.of("date");
+            st.putInt("y", dp.getDatePicker().getYear());
+            st.putInt("m", dp.getDatePicker().getMonth());
+            st.putInt("d", dp.getDatePicker().getDayOfMonth());
+            return st;
+        });
     }
 
     /** Another day, keeping the chosen clock time (also across a daylight-saving change). */

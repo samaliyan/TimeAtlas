@@ -88,6 +88,65 @@ final class DayBarsView extends View {
         colNight = ui.dark ? 0xFF1F242C : 0xFFE4E8EE;
         colOff = ui.dark ? 0xFF5C4A22 : 0xFFF6D9A0;
         setFocusable(true);
+        a11y = new VirtualNodes(this, new VirtualNodes.Items() {
+            @Override public int count() {
+                return lines.size();
+            }
+
+            @Override public void bounds(int i, android.graphics.Rect out) {
+                float y0 = top() + i * rowH();
+                out.set(0, (int) y0, getWidth(), (int) (y0 + rowH()));
+            }
+
+            @Override public CharSequence label(int i) {
+                return lineText(lines.get(i)) + ". " + getContext().getString(R.string.planner_city_hint);
+            }
+
+            @Override public boolean selected(int i) {
+                return false;
+            }
+
+            @Override public boolean click(int i) {
+                if (listener == null) return false;
+                listener.onCityClicked(i);
+                return true;
+            }
+
+            @Override public boolean scroll(int direction) {
+                if (to <= from) return false;
+                long base = selected >= 0 ? selected : from;
+                long next = Math.max(from, Math.min(to - Q, base + direction * Q));
+                if (next == selected) return false;
+                selected = next;
+                invalidate();
+                if (listener != null) listener.onTimePicked(next);
+                announceForAccessibility(describeText());
+                return true;
+            }
+        });
+    }
+
+    private final VirtualNodes a11y;
+
+    @Override public android.view.accessibility.AccessibilityNodeProvider getAccessibilityNodeProvider() {
+        return a11y;
+    }
+
+    @Override public boolean dispatchHoverEvent(MotionEvent e) {
+        return a11y.onHover(e) || super.dispatchHoverEvent(e);
+    }
+
+    /** "London 07:15, Free" at the chosen time. */
+    private String lineText(Line l) {
+        if (selected < 0) return l.name;
+        ZonedDateTime z = Instant.ofEpochMilli(selected).atZone(l.zone);
+        return l.name + " " + TimeMath.time(z, h24) + ", " + stateName(Planner.state(l.zone, l.week, l.holidays, selected));
+    }
+
+    private String describeText() {
+        StringBuilder sb = new StringBuilder();
+        for (Line l : lines) sb.append(lineText(l)).append(". ");
+        return sb.toString().trim();
     }
 
     void setListener(Listener l) {
@@ -124,19 +183,9 @@ final class DayBarsView extends View {
         invalidate();
     }
 
-    /** Screen readers hear each city's time and state at the chosen moment. */
+    /** Screen readers: each city is its own item with its time and state at the chosen moment. */
     private void describe() {
-        if (selected < 0 || lines.isEmpty()) {
-            setContentDescription(null);
-            return;
-        }
-        StringBuilder sb = new StringBuilder();
-        for (Line l : lines) {
-            ZonedDateTime z = Instant.ofEpochMilli(selected).atZone(l.zone);
-            sb.append(l.name).append(' ').append(TimeMath.time(z, h24)).append(", ")
-                    .append(stateName(Planner.state(l.zone, l.week, l.holidays, selected))).append(". ");
-        }
-        setContentDescription(sb.toString().trim());
+        a11y.invalidate();
     }
 
     /** Height of a city's name line above its bar. */

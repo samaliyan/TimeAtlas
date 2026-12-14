@@ -90,7 +90,15 @@ public final class CalendarActivity extends Activity {
         monthView = new MonthView(this, ui);
         red = monthView.red();
         amber = monthView.amber();
-        monthView.setListener(this::selectInMonth);
+        monthView.setListener(new MonthView.Listener() {
+            @Override public void onDay(LocalDate d) {
+                selectInMonth(d);
+            }
+
+            @Override public void onMove(int direction) {
+                move(direction);
+            }
+        });
         setContentView(build());
         swipe = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
             @Override public boolean onFling(MotionEvent a, MotionEvent b, float vx, float vy) {
@@ -101,6 +109,8 @@ public final class CalendarActivity extends Activity {
                 return true;
             }
         });
+        Bundle b = DialogKeeper.restored(saved);
+        if (b != null && "convert".equals(b.getString("type"))) convertDialog(b);
     }
 
     // Past midnight (or after a clock change) "today" moves: draw the calendar again.
@@ -131,10 +141,18 @@ public final class CalendarActivity extends Activity {
         HolidayRepo.get(this).removeListener(holidaysChanged);
     }
 
+    private final DialogKeeper dialogs = new DialogKeeper();
+
     @Override protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
         out.putString("sel", selected.toString());
         out.putInt("view", view);
+        dialogs.save(out);
+    }
+
+    @Override protected void onDestroy() {
+        dialogs.close();
+        super.onDestroy();
     }
 
     @Override public boolean dispatchTouchEvent(MotionEvent ev) {
@@ -300,7 +318,7 @@ public final class CalendarActivity extends Activity {
         LocalDate gridStart = CalendarData.weekStart(first);
         List<LocalDate> days = new ArrayList<>();
         boolean[] in = new boolean[42], isRed = new boolean[42];
-        String[] p = new String[42], s = new String[42];
+        String[] p = new String[42], s = new String[42], spoken = new String[42];
         int[] dots = new int[42];
         fill(gridStart, gridStart.plusDays(41));
         Map<LocalDate, List<CalendarData.Foreign>> foreign = cacheForeign;
@@ -318,15 +336,15 @@ public final class CalendarActivity extends Activity {
             if (foreign.containsKey(d)) m |= MonthView.DOT_FOREIGN;
             if (events.containsKey(d)) m |= MonthView.DOT_EVENT;
             dots[i] = m;
+            spoken[i] = spokenDay(d, shown(occ.on(d)), CalendarData.orEmpty(foreign.get(d)), CalendarData.orEmpty(events.get(d)));
         }
-        monthView.setData(days, in, p, s, isRed, dots, today(), selected);
+        monthView.setData(days, in, p, s, spoken, isRed, dots, today(), selected);
         if (monthView.getParent() != null) ((ViewGroup) monthView.getParent()).removeView(monthView);
         LinearLayout card = card();
         card.setPadding(ui.dp(4), ui.dp(8), ui.dp(4), ui.dp(4));
         card.addView(monthView);
         content.addView(card, params(0));
         addLegend(false);
-        monthView.setContentDescription(monthName(first) + ". " + getString(R.string.selected_day) + ": " + describe(selected));
 
         dayCardSlot = new LinearLayout(this);
         dayCardSlot.setOrientation(LinearLayout.VERTICAL);
@@ -382,7 +400,6 @@ public final class CalendarActivity extends Activity {
         monthView.setSelected(day);
         dayCardSlot.removeAllViews();
         dayCardSlot.addView(dayCard(day, cacheForeign, cacheEvents, true));
-        monthView.setContentDescription(title.getText() + ". " + getString(R.string.selected_day) + ": " + describe(day));
     }
 
     private void renderWeek() {
@@ -437,14 +454,19 @@ public final class CalendarActivity extends Activity {
         }
         YearView yv = new YearView(this, ui);
         yv.setData(names, firsts, lengths, current, occ, today);
-        yv.setListener(m -> {
-            LocalDate f = firsts[m];
-            selected = today.getYear() == f.getYear() && monthStart(today).equals(f) ? today : f;
-            view = VIEW_MONTH;
-            render();
-            scroll.scrollTo(0, 0);
+        yv.setListener(new YearView.Listener() {
+            @Override public void onMonth(int m) {
+                LocalDate f = firsts[m];
+                selected = today.getYear() == f.getYear() && monthStart(today).equals(f) ? today : f;
+                view = VIEW_MONTH;
+                render();
+                scroll.scrollTo(0, 0);
+            }
+
+            @Override public void onMove(int direction) {
+                move(direction);
+            }
         });
-        yv.setContentDescription(title.getText() + ". " + getString(R.string.year_hint));
         LinearLayout card = card();
         card.setPadding(ui.dp(6), ui.dp(8), ui.dp(6), ui.dp(4));
         card.addView(yv);
@@ -553,6 +575,16 @@ public final class CalendarActivity extends Activity {
         t.setText(text);
         row.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         return row;
+    }
+
+    /** What a screen reader says for a day of the month grid: dates, today, holiday, then what is on it. */
+    private String spokenDay(LocalDate d, List<Occasions.Occasion> o, List<CalendarData.Foreign> f, List<CalendarData.Event> e) {
+        StringBuilder sb = new StringBuilder(describe(d));
+        if (d.equals(today())) sb.append(", ").append(getString(R.string.today));
+        for (Occasions.Occasion x : o) sb.append(". ").append(x.title);
+        for (CalendarData.Foreign x : f) sb.append(". ").append(x.country).append(": ").append(x.name);
+        for (CalendarData.Event x : e) sb.append(". ").append(x.allDay ? getString(R.string.all_day) : CalendarData.time(x.begin, h24)).append(" ").append(x.title);
+        return sb.toString();
     }
 
     private String describe(LocalDate d) {
@@ -721,7 +753,12 @@ public final class CalendarActivity extends Activity {
 
     /** Enter a Persian, Gregorian or Hijri date; see the other two and the weekday; open that day. */
     private void convertDialog() {
-        final int[] cal = {greg ? 1 : 0};
+        convertDialog(null);
+    }
+
+    /** {@code was}: calendar and date shown before a rotation. */
+    private void convertDialog(Bundle was) {
+        final int[] cal = {was != null ? Math.max(0, Math.min(2, was.getInt("cal"))) : greg ? 1 : 0};
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(ui.dp(20), ui.dp(8), ui.dp(20), 0);
@@ -743,7 +780,15 @@ public final class CalendarActivity extends Activity {
         result.setLineSpacing(0, 1.25f);
         result.setPadding(ui.dp(4), ui.dp(12), ui.dp(4), ui.dp(4));
         box.addView(result);
-        final LocalDate[] current = {selected};
+        LocalDate start = selected;
+        if (was != null) {
+            try {
+                start = LocalDate.parse(was.getString("date", ""));
+            } catch (RuntimeException ignored) {
+                // keep the selected day
+            }
+        }
+        final LocalDate[] current = {start};
 
         final Runnable show = () -> {
             LocalDate d = pickedDate(cal[0], year.getValue(), month.getValue(), day.getValue());
@@ -828,7 +873,7 @@ public final class CalendarActivity extends Activity {
             kinds.addView(b, lp);
         }
         setup.run();
-        new AlertDialog.Builder(this, ui.dialogTheme())
+        AlertDialog dlgBox = new AlertDialog.Builder(this, ui.dialogTheme())
                 .setTitle(R.string.convert_date)
                 .setView(box)
                 .setPositiveButton(R.string.go_to_date, (dlg, w) -> {
@@ -839,6 +884,12 @@ public final class CalendarActivity extends Activity {
                 })
                 .setNegativeButton(R.string.close, null)
                 .show();
+        dialogs.track(dlgBox, () -> {
+            Bundle st = DialogKeeper.of("convert");
+            st.putInt("cal", cal[0]);
+            st.putString("date", current[0].toString());
+            return st;
+        });
     }
 
     private static int monthLen(int cal, int y, int m) {

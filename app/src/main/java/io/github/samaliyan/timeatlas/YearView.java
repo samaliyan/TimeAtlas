@@ -11,7 +11,11 @@ import java.time.LocalDate;
 
 /** Twelve small months of a Persian or Gregorian year; Fridays and Iran's holidays red; tap a month to open it. */
 final class YearView extends View {
-    interface Listener { void onMonth(int index); }
+    interface Listener {
+        void onMonth(int index);
+
+        void onMove(int direction);
+    }
 
     private final Ui ui;
     private final float dp, fs;
@@ -39,6 +43,48 @@ final class YearView extends View {
         head.setTextAlign(Paint.Align.CENTER);
         head.setTextSize(9.5f * dp * fs);
         red = ui.dark ? 0xFFFF7A72 : 0xFFD93025;
+        a11y = new VirtualNodes(this, new VirtualNodes.Items() {
+            @Override public int count() {
+                return names == null ? 0 : 12;
+            }
+
+            @Override public void bounds(int m, android.graphics.Rect out) {
+                float bw = getWidth() / 3f, bh = blockH();
+                out.set((int) ((m % 3) * bw), (int) ((m / 3) * bh), (int) ((m % 3 + 1) * bw), (int) ((m / 3 + 1) * bh));
+            }
+
+            @Override public CharSequence label(int m) {
+                int holidays = 0;
+                for (int d = 0; d < lengths[m]; d++) if (occ.isIranHoliday(firsts[m].plusDays(d))) holidays++;
+                return names[m] + (holidays > 0 ? ", " + c.getResources().getQuantityString(R.plurals.holidays_count, holidays, holidays) : "");
+            }
+
+            @Override public boolean selected(int m) {
+                return m == currentMonth;
+            }
+
+            @Override public boolean click(int m) {
+                if (listener == null) return false;
+                listener.onMonth(m);
+                return true;
+            }
+
+            @Override public boolean scroll(int direction) {
+                if (listener == null) return false;
+                listener.onMove(direction);
+                return true;
+            }
+        });
+    }
+
+    private final VirtualNodes a11y;
+
+    @Override public android.view.accessibility.AccessibilityNodeProvider getAccessibilityNodeProvider() {
+        return a11y;
+    }
+
+    @Override public boolean dispatchHoverEvent(MotionEvent e) {
+        return a11y.onHover(e) || super.dispatchHoverEvent(e);
     }
 
     void setListener(Listener l) {
@@ -55,6 +101,7 @@ final class YearView extends View {
         this.today = today;
         requestLayout();
         invalidate();
+        a11y.invalidate();
     }
 
     private float blockH() {

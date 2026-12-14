@@ -16,7 +16,12 @@ import java.util.List;
  * and the phone's events (accent). Tapping a day selects it.
  */
 final class MonthView extends View {
-    interface Listener { void onDay(LocalDate d); }
+    interface Listener {
+        void onDay(LocalDate d);
+
+        /** Previous (-1) / next (+1) month, from the screen reader's scroll gesture. */
+        void onMove(int direction);
+    }
 
     static final int DOT_OCCASION = 1, DOT_FOREIGN = 2, DOT_EVENT = 4;
 
@@ -29,7 +34,8 @@ final class MonthView extends View {
 
     private List<LocalDate> days;
     private boolean[] inMonth, isRed;
-    private String[] primary, secondary;
+    private String[] primary, secondary, spoken;
+    private final VirtualNodes a11y;
     private int[] dots;
     private LocalDate today, selected;
     private int rows = 6;
@@ -53,6 +59,44 @@ final class MonthView extends View {
         headFa.setTextSize(12 * dp * fs);
         red = ui.dark ? 0xFFFF7A72 : 0xFFD93025;
         amber = ui.dark ? 0xFFF5B83D : 0xFFE08A00;
+        a11y = new VirtualNodes(this, new VirtualNodes.Items() {
+            @Override public int count() {
+                return days == null ? 0 : rows * 7;
+            }
+
+            @Override public void bounds(int i, android.graphics.Rect out) {
+                float cw = getWidth() / 7f, top = headH() + (i / 7) * rowH();
+                out.set((int) (cw * (i % 7)), (int) top, (int) (cw * (i % 7 + 1)), (int) (top + rowH()));
+            }
+
+            @Override public CharSequence label(int i) {
+                return spoken != null ? spoken[i] : primary[i];
+            }
+
+            @Override public boolean selected(int i) {
+                return days.get(i).equals(selected);
+            }
+
+            @Override public boolean click(int i) {
+                if (listener == null) return false;
+                listener.onDay(days.get(i));
+                return true;
+            }
+
+            @Override public boolean scroll(int direction) {
+                if (listener == null) return false;
+                listener.onMove(direction);
+                return true;
+            }
+        });
+    }
+
+    @Override public android.view.accessibility.AccessibilityNodeProvider getAccessibilityNodeProvider() {
+        return a11y;
+    }
+
+    @Override public boolean dispatchHoverEvent(MotionEvent e) {
+        return a11y.onHover(e) || super.dispatchHoverEvent(e);
     }
 
     void setListener(Listener l) {
@@ -67,8 +111,10 @@ final class MonthView extends View {
         return amber;
     }
 
-    void setData(List<LocalDate> days, boolean[] inMonth, String[] primary, String[] secondary, boolean[] isRed,
+    /** {@code spoken}: what a screen reader says for each day (dates, holiday, occasions). */
+    void setData(List<LocalDate> days, boolean[] inMonth, String[] primary, String[] secondary, String[] spoken, boolean[] isRed,
                  int[] dots, LocalDate today, LocalDate selected) {
+        this.spoken = spoken;
         this.days = days;
         this.inMonth = inMonth;
         this.primary = primary;
@@ -80,6 +126,7 @@ final class MonthView extends View {
         rows = inMonth[35] ? 6 : 5;      // a sixth row only when the month needs it
         requestLayout();
         invalidate();
+        a11y.invalidate();
     }
 
     void setSelected(LocalDate d) {

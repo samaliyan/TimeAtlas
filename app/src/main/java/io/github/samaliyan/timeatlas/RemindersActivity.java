@@ -139,6 +139,15 @@ public final class RemindersActivity extends Activity {
                 undoBtn.setVisibility(View.VISIBLE);
             });
             row.addView(del, new LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)));
+            // Tap a reminder to change it: its time is shown on the main screen with the dialog open.
+            row.setBackground(ui.ripple(ui.round(ui.surface, 20), 20));
+            row.setContentDescription(getString(R.string.edit_reminder, name.getText()) + ", " + when.getText());
+            text.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+            row.setOnClickListener(v -> {
+                startActivity(new Intent(this, MainActivity.class).putExtra(MainActivity.EXTRA_EDIT_REMINDER, r.id)
+                        .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP));
+                finish();
+            });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             lp.topMargin = ui.dp(10);
             list.addView(row, lp);
