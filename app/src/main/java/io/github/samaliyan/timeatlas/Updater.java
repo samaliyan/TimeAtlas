@@ -46,6 +46,8 @@ final class Updater {
     static final String REPO_URL = "https://github.com/" + REPO;
     private static final String API = "https://api.github.com/repos/" + REPO + "/releases/latest";
     private static final String APK_URL = REPO_URL + "/releases/latest/download/TimeAtlas.apk";
+    // Published with every release; not counted against GitHub's API limit (60 checks an hour per address).
+    private static final String LATEST_URL = REPO_URL + "/releases/latest/download/latest.json";
     private static final String ACTION = "io.github.samaliyan.timeatlas.INSTALL_RESULT";
     private static final int MAX_APK = 30 * 1024 * 1024;
     private static final Pattern CODE = Pattern.compile("code=(\\d{1,9})");
@@ -131,15 +133,27 @@ final class Updater {
         if (!silent) Toast.makeText(act, R.string.checking, Toast.LENGTH_SHORT).show();
         new Thread(() -> {
             try {
-                JSONObject j = new JSONObject(readText(API, 20000));
-                String body = j.optString("body", "");
-                Matcher m = CODE.matcher(body);
-                int code = m.find() ? Integer.parseInt(m.group(1)) : 0;
-                String version = j.optString("tag_name", "").replaceFirst("^[vV]", "");
-                String notes = CODE.matcher(body).replaceAll("").trim();
+                String version, notes;
+                int code;
+                JSONObject j;
+                try {
+                    j = new JSONObject(readText(LATEST_URL, 20000));     // {"version","code","notes"}
+                    version = j.getString("version");
+                    code = j.getInt("code");
+                    notes = j.optString("notes", "");
+                } catch (Exception first) {
+                    j = new JSONObject(readText(API, 20000));            // older releases have no latest.json
+                    String body = j.optString("body", "");
+                    Matcher m = CODE.matcher(body);
+                    code = m.find() ? Integer.parseInt(m.group(1)) : 0;
+                    version = j.optString("tag_name", "").replaceFirst("^[vV]", "");
+                    notes = CODE.matcher(body).replaceAll("").trim();
+                }
+                final String fVersion = version, fNotes = notes;
+                final int fCode = code;
                 new Store(act).setLastUpdateCheck(System.currentTimeMillis());
                 ui(() -> {
-                    if (code > versionCode()) offer(version, code, notes);
+                    if (fCode > versionCode()) offer(fVersion, fCode, fNotes);
                     else if (!silent) Toast.makeText(act, R.string.up_to_date, Toast.LENGTH_SHORT).show();
                 });
             } catch (Exception e) {

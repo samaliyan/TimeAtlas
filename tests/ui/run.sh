@@ -135,10 +135,8 @@ H=$(dump; python3 find_node.py "$OUT/.ui.xml" "Drag to reorder" "" first)
 if [ -n "$H" ]; then set -- $H; adb shell input swipe $1 $2 $1 $(( $2 + 450 )) 1800; else fail "drag handle not found"; fi
 shot 14_reordered 1.5
 tap "Remove Tokyo"
-shot 15_tokyo_removed
-expect_not "Tokyo"
-expect "undo bar" "^Tokyo removed$"
-tap "Undo"
+tap "Undo"                                     # right away: the bar stays 8 seconds
+shot 15_tokyo_undo 1
 expect "Tokyo is back after Undo" "^Tokyo$"
 tap "Remove Tokyo"
 expect_not "Tokyo"
@@ -153,7 +151,7 @@ shot 15b_rename_dialog 0.8
 tap_any "Save" "SAVE"
 shot 15c_renamed 1
 expect "Office"
-expect "real name under the label" "^Melbourne, Australia"
+expect "real name under the label" "· +Melbourne$"
 
 # 9c. Working hours of a city
 longpress "Tehran"

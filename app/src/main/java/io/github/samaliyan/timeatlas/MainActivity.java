@@ -1017,7 +1017,7 @@ public final class MainActivity extends Activity {
         });
         undoBar.setVisibility(View.VISIBLE);
         undoBar.removeCallbacks(hideUndo);
-        undoBar.postDelayed(hideUndo, 6000);
+        undoBar.postDelayed(hideUndo, 8000);
     }
 
     private final Runnable hideUndo = () -> undoBar.setVisibility(View.GONE);

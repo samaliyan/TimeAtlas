@@ -98,11 +98,14 @@ jobs:
           awk -v v="$V" 'index($0,"## ")==1 { if (f) exit; if ($2 == v) { f=1; next } } f' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
           [ -s "$RUNNER_TEMP/notes.md" ] || { echo "::error::CHANGELOG.md has no '## $V' section"; exit 1; }
           printf '\n\ncode=%s\n' "$BUILD_NUMBER" >> "$RUNNER_TEMP/notes.md"
+          # latest.json: what the app reads first to see if there is an update (no API limit).
+          python3 -c 'import json,sys; v,c,f,o=sys.argv[1:]; n=open(f).read().rsplit("code=",1)[0].strip(); json.dump({"version":v,"code":int(c),"notes":n},open(o,"w"),ensure_ascii=False)' \
+            "$V" "$BUILD_NUMBER" "$RUNNER_TEMP/notes.md" "$RUNNER_TEMP/latest.json"
           if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release upload "$TAG" "$RUNNER_TEMP/TimeAtlas.apk" --clobber
+            gh release upload "$TAG" "$RUNNER_TEMP/TimeAtlas.apk" "$RUNNER_TEMP/latest.json" --clobber
             gh release edit "$TAG" --title "TimeAtlas $V" --notes-file "$RUNNER_TEMP/notes.md" --latest
             git tag -f "$TAG" "$GITHUB_SHA" && git push -f origin "refs/tags/$TAG" || echo "could not move the tag (not important)"
           else
-            gh release create "$TAG" "$RUNNER_TEMP/TimeAtlas.apk" --target "$GITHUB_SHA" \
+            gh release create "$TAG" "$RUNNER_TEMP/TimeAtlas.apk" "$RUNNER_TEMP/latest.json" --target "$GITHUB_SHA" \
               --title "TimeAtlas $V" --notes-file "$RUNNER_TEMP/notes.md" --latest
           fi
