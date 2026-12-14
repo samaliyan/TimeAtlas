@@ -337,6 +337,16 @@ final class Store {
         p.edit().putBoolean("calGreg", v).apply();
     }
 
+    /** First day of the calendar week: Saturday (default), Sunday or Monday. */
+    java.time.DayOfWeek calWeekStart() {
+        int v = p.getInt("calWeekStart", 6);
+        return v == 7 || v == 1 ? java.time.DayOfWeek.of(v) : java.time.DayOfWeek.SATURDAY;
+    }
+
+    void setCalWeekStart(java.time.DayOfWeek d) {
+        p.edit().putInt("calWeekStart", d.getValue()).apply();
+    }
+
     boolean calWorld() {
         return p.getBoolean("calWorld", true);
     }

@@ -150,11 +150,12 @@ final class MonthView extends View {
         float cw = getWidth() / 7f;
         for (int i = 0; i < 7; i++) {
             float x = cw * i + cw / 2;
-            int col = i == 6 ? red : ui.sub;
+            java.time.DayOfWeek wd = Week.dayAt(i);
+            int col = wd == java.time.DayOfWeek.FRIDAY ? red : ui.sub;
             head.setColor(col);
             headFa.setColor(col);
-            c.drawText(CalendarData.EN_WEEKDAYS[i], x, 16 * dp * fs, head);
-            c.drawText(CalendarData.FA_WEEKDAYS[i], x, 36 * dp * fs, headFa);
+            c.drawText(Week.enShort(wd), x, 16 * dp * fs, head);
+            c.drawText(Week.faName(wd), x, 36 * dp * fs, headFa);
         }
         if (days == null) return;
         for (int i = 0; i < rows * 7; i++) {

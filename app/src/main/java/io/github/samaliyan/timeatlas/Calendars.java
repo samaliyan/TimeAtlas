@@ -24,8 +24,32 @@ public final class Calendars {
 
     // ------------------------------------------------------------------ Jalali
 
-    static final String[] JALALI_MONTHS = {"Farvardin", "Ordibehesht", "Khordad", "Tir", "Mordad", "Shahrivar",
-            "Mehr", "Aban", "Azar", "Dey", "Bahman", "Esfand"};
+    static final String[] JALALI_MONTHS = {"فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور",
+            "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"};
+
+    /** A number in Persian digits: 1405 → "۱۴۰۵". */
+    public static String fa(int n) {
+        String s = String.valueOf(n);
+        StringBuilder b = new StringBuilder(s.length());
+        for (int i = 0; i < s.length(); i++) {
+            char ch = s.charAt(i);
+            b.append(ch >= '0' && ch <= '9' ? (char) ('۰' + (ch - '0')) : ch);
+        }
+        return b.toString();
+    }
+
+    /**
+     * Persian text kept right-to-left inside an English line (Unicode isolate), so "Mon · ۲۳ آذر" never comes
+     * out with the day and month swapped.
+     */
+    public static String rtl(String s) {
+        return "\u2067" + s + "\u2069";
+    }
+
+    /** "آذر ۱۴۰۵" (right-to-left isolated). */
+    public static String jalaliMonth(int y, int m) {
+        return rtl(JALALI_MONTHS[m - 1] + " " + fa(y));
+    }
     private static final int[] BREAKS = {-61, 9, 38, 199, 426, 686, 756, 818, 1111, 1181, 1210, 1635, 2060, 2097,
             2192, 2262, 2324, 2394, 2456, 3178};
 
@@ -61,19 +85,19 @@ public final class Calendars {
         return (int) (fromJalali(jy + 1, 1, 1).toEpochDay() - fromJalali(jy, 12, 1).toEpochDay());
     }
 
-    static final String[] HIJRI_MONTHS = {"Muharram", "Safar", "Rabi' I", "Rabi' II", "Jumada I", "Jumada II",
-            "Rajab", "Sha'ban", "Ramadan", "Shawwal", "Dhu al-Qa'dah", "Dhu al-Hijjah"};
+    static final String[] HIJRI_MONTHS = {"محرم", "صفر", "ربیع‌الاول", "ربیع‌الثانی", "جمادی‌الاول", "جمادی‌الثانی",
+            "رجب", "شعبان", "رمضان", "شوال", "ذی‌القعده", "ذی‌الحجه"};
 
-    /** "2 Jumada II 1448", with "≈" when calculated beyond the official table. */
+    /** "۲ جمادی‌الثانی ۱۴۴۸", with "≈" when calculated beyond the official table. */
     public static String hijriLabel(LocalDate g) {
         int[] h = toHijri(g);
-        return h[2] + " " + HIJRI_MONTHS[h[1] - 1] + " " + h[0] + (hijriExact(g) ? "" : " ≈");
+        return rtl(fa(h[2]) + " " + HIJRI_MONTHS[h[1] - 1] + " " + fa(h[0])) + (hijriExact(g) ? "" : " ≈");
     }
 
-    /** "22 Azar 1405". */
+    /** "۲۲ آذر ۱۴۰۵" (right-to-left isolated). */
     public static String jalaliLabel(LocalDate g, boolean withYear) {
         int[] j = toJalali(g);
-        return j[2] + " " + JALALI_MONTHS[j[1] - 1] + (withYear ? " " + j[0] : "");
+        return rtl(fa(j[2]) + " " + JALALI_MONTHS[j[1] - 1] + (withYear ? " " + fa(j[0]) : ""));
     }
 
     /** {leap (0 = leap year, i.e. remainder), gregorian year, March day of Farvardin 1}. */
@@ -296,5 +320,37 @@ public final class Calendars {
         }
         out.sort((x, y) -> x.date.compareTo(y.date));
         return out;
+    }
+
+    /**
+     * The other calendars' months covered by a month: "Nov – Dec 2026  ·  Jumada I – II 1448" for a Persian
+     * month, "Azar – Dey 1405  ·  …" for a Gregorian one. Years are written on both sides when they differ.
+     */
+    static String otherMonths(LocalDate first, LocalDate last, boolean greg) {
+        String other;
+        if (greg) {
+            int[] a = toJalali(first), b = toJalali(last);
+            other = rtl(faSpan(JALALI_MONTHS[a[1] - 1], a[0], JALALI_MONTHS[b[1] - 1], b[0]));
+        } else {
+            other = span(first.getMonth().getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.ENGLISH), first.getYear(),
+                    last.getMonth().getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.ENGLISH), last.getYear());
+        }
+        int[] h1 = toHijri(first), h2 = toHijri(last);
+        String hijri = rtl(faSpan(HIJRI_MONTHS[h1[1] - 1], h1[0], HIJRI_MONTHS[h2[1] - 1], h2[0]));
+        return other + "  ·  " + hijri;
+    }
+
+    /** {@link #span} in Persian digits: "آذر – دی ۱۴۰۵". */
+    static String faSpan(String m1, int y1, String m2, int y2) {
+        if (y1 != y2) return m1 + " " + fa(y1) + " – " + m2 + " " + fa(y2);
+        if (m1.equals(m2)) return m1 + " " + fa(y2);
+        return m1 + " – " + m2 + " " + fa(y2);
+    }
+
+    /** "Nov – Dec 2026", "Dec 2026 – Jan 2027", or "Rajab 1448" when both ends are the same month. */
+    static String span(String m1, int y1, String m2, int y2) {
+        if (y1 != y2) return m1 + " " + y1 + " – " + m2 + " " + y2;
+        if (m1.equals(m2)) return m1 + " " + y2;
+        return m1 + " – " + m2 + " " + y2;
     }
 }

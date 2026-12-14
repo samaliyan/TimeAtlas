@@ -2,6 +2,8 @@
 
 ## 1.5 — 2026-12-14
 
+- Calendar: Persian and Hijri dates are written in Persian letters and digits, right to left (۲۳ آذر ۱۴۰۵), everywhere in the app and on the widgets.
+- Calendar: the week can start on Saturday, Sunday or Monday (⋮ menu, "Week starts on"); the widget follows.
 - Turning the phone no longer closes an open window: a reminder you are typing, a new city name, working hours, the time and date pickers and the date converter stay open with what you entered.
 - Tap a reminder to change it (title, alert, time). The change window has a "Change time" button.
 - Each city has a ⋮ button with the same menu as a long press.

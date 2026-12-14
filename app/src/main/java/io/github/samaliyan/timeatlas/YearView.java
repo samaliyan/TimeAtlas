@@ -92,7 +92,11 @@ final class YearView extends View {
     }
 
     /** names[12], first day of each month, its length; {@code current} = this month's index or -1. */
-    void setData(String[] names, LocalDate[] firsts, int[] lengths, int current, Occasions occ, LocalDate today) {
+    private boolean persian;
+
+    /** {@code persian}: Persian months (names right-aligned, Persian digits). */
+    void setData(String[] names, LocalDate[] firsts, int[] lengths, int current, Occasions occ, LocalDate today, boolean persian) {
+        this.persian = persian;
         this.names = names;
         this.firsts = firsts;
         this.lengths = lengths;
@@ -125,12 +129,19 @@ final class YearView extends View {
                 c.drawRoundRect(x0 - 2 * dp, y0 + 2 * dp, x0 + bw - 6 * dp, y0 + bh - 4 * dp, 12 * dp, 12 * dp, fill);
             }
             title.setColor(m == currentMonth ? ui.accent : ui.text);
-            c.drawText(names[m], x0 + 4 * dp, y0 + 20 * dp * fs, title);
-            for (int i = 0; i < 7; i++) {
-                head.setColor(i == 6 ? red : ui.sub);
-                c.drawText(CalendarData.EN_WEEKDAYS[i].substring(0, 1), x0 + cell * i + cell / 2, y0 + 36 * dp * fs, head);
+            if (persian) {
+                title.setTextAlign(Paint.Align.RIGHT);
+                c.drawText(names[m], x0 + cell * 7 - 4 * dp, y0 + 20 * dp * fs, title);
+            } else {
+                title.setTextAlign(Paint.Align.LEFT);
+                c.drawText(names[m], x0 + 4 * dp, y0 + 20 * dp * fs, title);
             }
-            int start = CalendarData.column(firsts[m]);
+            for (int i = 0; i < 7; i++) {
+                java.time.DayOfWeek wd = Week.dayAt(i);
+                head.setColor(wd == java.time.DayOfWeek.FRIDAY ? red : ui.sub);
+                c.drawText(Week.enShort(wd).substring(0, 1), x0 + cell * i + cell / 2, y0 + 36 * dp * fs, head);
+            }
+            int start = Week.column(firsts[m]);
             for (int d = 0; d < lengths[m]; d++) {
                 LocalDate date = firsts[m].plusDays(d);
                 int pos = start + d;
@@ -141,7 +152,7 @@ final class YearView extends View {
                     c.drawCircle(cx, cy - 3.3f * dp, cell * 0.42f, fill);
                 }
                 num.setColor(now ? ui.onAccent : CalendarData.red(occ, date) ? red : ui.text);
-                c.drawText(String.valueOf(d + 1), cx, cy, num);
+                c.drawText(persian ? Calendars.fa(d + 1) : String.valueOf(d + 1), cx, cy, num);
             }
         }
     }

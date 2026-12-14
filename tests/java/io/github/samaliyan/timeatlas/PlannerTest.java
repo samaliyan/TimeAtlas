@@ -57,8 +57,25 @@ public final class PlannerTest {
             if (!Calendars.fromJalali(j[0], j[1], j[2]).equals(d) || j[1] < 1 || j[1] > 12 || j[2] < 1 || j[2] > 31) bad++;
         }
         check(bad == 0, "Jalali round trip 1990–2050 (" + bad + " errors)");
-        check(Calendars.jalaliLabel(LocalDate.of(2026, 12, 13), false).equals("22 Azar"), "label without year");
-        check(Calendars.jalaliLabel(LocalDate.of(2026, 12, 13), true).equals("22 Azar 1405"), "label with year");
+        check(Calendars.jalaliLabel(LocalDate.of(2026, 12, 13), false).equals("\u2067۲۲ آذر\u2069"), "label without year");
+        check(Calendars.jalaliLabel(LocalDate.of(2026, 12, 13), true).equals("\u2067۲۲ آذر ۱۴۰۵\u2069"), "label with year");
+        check(Calendars.fa(1405).equals("۱۴۰۵") && Calendars.fa(0).equals("۰"), "Persian digits");
+        check(Calendars.jalaliMonth(1405, 1).equals("\u2067فروردین ۱۴۰۵\u2069"), "Persian month title");
+        check(Calendars.hijriLabel(LocalDate.of(2025, 6, 27)).equals("\u2067۱ محرم ۱۴۴۷\u2069"), "Hijri label in Persian");
+        check(Calendars.hijriLabel(LocalDate.of(2040, 1, 1)).endsWith("\u2069 ≈"), "approximate Hijri marked outside the Persian text");
+        check(Calendars.otherMonths(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31), true)
+                .startsWith("\u2067آذر – دی ۱۴۰۵\u2069"), "other months in Persian (" + Calendars.otherMonths(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31), true) + ")");
+        // Week start: Saturday (default), Sunday, Monday.
+        LocalDate fri = LocalDate.of(2026, 12, 18), sat = fri.plusDays(1), mon = fri.plusDays(3);
+        Week.use(java.time.DayOfWeek.SATURDAY);
+        check(Week.column(sat) == 0 && Week.column(fri) == 6 && Week.start(mon).equals(sat), "Saturday week");
+        Week.use(java.time.DayOfWeek.MONDAY);
+        check(Week.column(mon) == 0 && Week.column(fri) == 4 && Week.start(sat).equals(mon.minusDays(7))
+                && Week.dayAt(6) == java.time.DayOfWeek.SUNDAY, "Monday week");
+        Week.use(java.time.DayOfWeek.SUNDAY);
+        check(Week.column(sat) == 6 && Week.dayAt(0) == java.time.DayOfWeek.SUNDAY
+                && Week.enShort(java.time.DayOfWeek.SUNDAY).equals("Sun") && Week.faName(java.time.DayOfWeek.SATURDAY).equals("شنبه"), "Sunday week");
+        Week.use(java.time.DayOfWeek.SATURDAY);
     }
 
     static void hijri() {
@@ -373,7 +390,7 @@ public final class PlannerTest {
             prev = h;
         }
         check(continuous, "Hijri dates continuous 2008–2028 and round-trip");
-        check(Calendars.hijriLabel(LocalDate.of(2026, 12, 13)).endsWith("1448"), "Hijri label: " + Calendars.hijriLabel(LocalDate.of(2026, 12, 13)));
+        check(Calendars.hijriLabel(LocalDate.of(2026, 12, 13)).endsWith("۱۴۴۸\u2069"), "Hijri label: " + Calendars.hijriLabel(LocalDate.of(2026, 12, 13)));
         int total = 0;
         for (int y = 2020; y <= 2040; y++) total += occ.year(y).size();
         check(total > 20 * 250, "occasions every year 2020–2040 (" + total + " days)");

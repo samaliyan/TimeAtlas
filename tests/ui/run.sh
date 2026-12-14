@@ -35,7 +35,7 @@ maybe_tap() { for l in "$@"; do p=$(nfind "$l"); if [ -n "$p" ]; then adb shell 
 # scroll_to LABEL [regex] → swipes up until the node is on screen (max 6 swipes)
 scroll_to() { for i in 1 2 3 4 5 6; do [ -n "$(nfind "$1" "${2:-}")" ] && return 0; adb shell input swipe 540 1700 540 900 400; sleep 0.7; done; fail "cannot scroll to '$1'"; return 1; }
 clear_field() { adb shell input keyevent KEYCODE_MOVE_END; for i in $(seq 1 30); do adb shell input keyevent KEYCODE_DEL; done; }
-JALALI='(Farvardin|Ordibehesht|Khordad|Tir|Mordad|Shahrivar|Mehr|Aban|Azar|Dey|Bahman|Esfand)'
+JALALI='[۰-۹]+ (فروردین|اردیبهشت|خرداد|تیر|مرداد|شهریور|مهر|آبان|آذر|دی|بهمن|اسفند)'          # Persian date in Persian letters and digits
 
 rotate() { adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation "$1"; sleep 2.5; }
 launch() { adb shell am start --activity-clear-top -n "$PKG/.MainActivity" > /dev/null; sleep 3; }   # back to the main screen (no -W: it can wait forever when the activity is only brought to front)
@@ -221,13 +221,14 @@ expect "No reminders"
 back
 
 # 9f. Calendar: month with three calendars and occasions, week, year, swipe, converter, options, phone events
-MONTHS='^(Farvardin|Ordibehesht|Khordad|Tir|Mordad|Shahrivar|Mehr|Aban|Azar|Dey|Bahman|Esfand) [0-9]{4}$'
-title_text() { dump; python3 -c "import re,sys; t=open(sys.argv[1]).read(); m=re.search(r'text=\"((Farvardin|Ordibehesht|Khordad|Tir|Mordad|Shahrivar|Mehr|Aban|Azar|Dey|Bahman|Esfand|January|February|March|April|May|June|July|August|September|October|November|December) [0-9]{4})\"', t); print(m.group(1) if m else '')" "$OUT/.ui.xml"; }
+MONTHS='^\u2067?(فروردین|اردیبهشت|خرداد|تیر|مرداد|شهریور|مهر|آبان|آذر|دی|بهمن|اسفند) [۰-۹]{4}\u2069?$'
+title_text() { dump; python3 -c "import re,sys; t=open(sys.argv[1]).read(); m=re.search(r'text=\"[\u2066-\u2069]?((فروردین|اردیبهشت|خرداد|تیر|مرداد|شهریور|مهر|آبان|آذر|دی|بهمن|اسفند|January|February|March|April|May|June|July|August|September|October|November|December) [0-9۰-۹]{4})[\u2066-\u2069]?\"', t); print(m.group(1) if m else '')" "$OUT/.ui.xml"; }
 tap "Calendar"
 shot 15k_calendar_month 1.5
 expect "Persian month title" "$MONTHS"
 expect "Persian weekday" "^(شنبه|یکشنبه|دوشنبه|سه‌شنبه|چهارشنبه|پنجشنبه|جمعه)$"
-expect "Hijri date" "(Muharram|Safar|Rabi|Jumada|Rajab|Sha'ban|Ramadan|Shawwal|Dhu al)"
+expect "Hijri date in Persian" "(محرم|صفر|ربیع|جمادی|رجب|شعبان|رمضان|شوال|ذی‌)"
+expect_not "no Latin Persian month names" "(Farvardin|Ordibehesht|Khordad|Mordad|Shahrivar|Aban|Azar|Bahman|Esfand|Muharram|Jumada|Sha'ban)"
 expect "month grid days are TalkBack items" "^(Saturday|Sunday|Monday|Tuesday|Wednesday|Thursday|Friday), .*, today"
 scroll_to "This month"
 expect "Persian occasion text" "[آ-ی]{4}"
@@ -251,7 +252,17 @@ shot 15m2_calendar_week_end 1
 tap "Year"
 shot 15n_calendar_year 1
 expect "year hint" "^Tap a month"
-expect "year months are TalkBack items" "^(Farvardin|Ordibehesht|Khordad)(, [0-9]+ holidays?)?$"
+expect "year months are TalkBack items" "^(فروردین|اردیبهشت|خرداد)(, [0-9]+ holidays?)?$"
+# Week starts on Monday (a setting), then back to Saturday
+first_day() { dump; python3 -c "import re,sys; t=open(sys.argv[1]).read(); m=re.search(r'text=\"(Saturday|Sunday|Monday|Tuesday|Wednesday|Thursday|Friday)', t); print(m.group(1) if m else '')" "$OUT/.ui.xml"; }
+tap "More options"; tap "Week starts on"; tap "Monday"
+tap "Week"
+F=$(first_day); [ "$F" = Monday ] && log "ok: week starts on Monday" || fail "week starts on '$F', expected Monday"
+tap "Month"
+shot 15n2_month_monday 1
+tap "More options"; tap "Week starts on"; tap "Saturday"
+tap "Week"
+F=$(first_day); [ "$F" = Saturday ] && log "ok: week starts on Saturday again" || fail "week starts on '$F', expected Saturday"
 tap "Month"
 tap "Convert a date"
 shot 15o_convert_date 1

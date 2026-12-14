@@ -74,6 +74,7 @@ public final class CalendarActivity extends Activity {
         occ = CalendarData.occasions(this);
         cities = store.cities();
         greg = store.calGregorian();
+        Week.use(store.calWeekStart());
         selected = today();
         String d = getIntent().getStringExtra(EXTRA_DATE);
         if (saved != null) {
@@ -313,9 +314,9 @@ public final class CalendarActivity extends Activity {
         int len = monthLength(first);
         LocalDate last = first.plusDays(len - 1);
         title.setText(monthName(first));
-        subtitle.setText(CalendarData.otherMonths(first, last, greg));
+        subtitle.setText(Calendars.otherMonths(first, last, greg));
 
-        LocalDate gridStart = CalendarData.weekStart(first);
+        LocalDate gridStart = Week.start(first);
         List<LocalDate> days = new ArrayList<>();
         boolean[] in = new boolean[42], isRed = new boolean[42];
         String[] p = new String[42], s = new String[42], spoken = new String[42];
@@ -328,8 +329,8 @@ public final class CalendarActivity extends Activity {
             days.add(d);
             in[i] = !d.isBefore(first) && !d.isAfter(last);
             int jd = Calendars.toJalali(d)[2];
-            p[i] = String.valueOf(greg ? d.getDayOfMonth() : jd);
-            s[i] = String.valueOf(greg ? jd : d.getDayOfMonth());
+            p[i] = greg ? String.valueOf(d.getDayOfMonth()) : Calendars.fa(jd);
+            s[i] = greg ? Calendars.fa(jd) : String.valueOf(d.getDayOfMonth());
             isRed[i] = CalendarData.red(occ, d);
             int m = 0;
             if (!shown(occ.on(d)).isEmpty()) m |= MonthView.DOT_OCCASION;
@@ -374,7 +375,7 @@ public final class CalendarActivity extends Activity {
             });
             TextView dl = ui.line(13, CalendarData.red(occ, d) ? red : ui.accent, Ui.MEDIUM);
             String[] lab = CalendarData.labels(d);
-            dl.setText(CalendarData.EN_WEEKDAYS[CalendarData.column(d)] + "  ·  " + (greg ? lab[1] : lab[0]));
+            dl.setText(Week.enShort(d.getDayOfWeek()) + "  ·  " + (greg ? lab[1] : lab[0]));
             block.addView(dl);
             addItems(block, o, f, e);
             list.addView(block);
@@ -403,7 +404,7 @@ public final class CalendarActivity extends Activity {
     }
 
     private void renderWeek() {
-        LocalDate start = CalendarData.weekStart(selected), end = start.plusDays(6);
+        LocalDate start = Week.start(selected), end = start.plusDays(6);
         String[] a = CalendarData.labels(start), b = CalendarData.labels(end);
         int[] ja = Calendars.toJalali(start), jb = Calendars.toJalali(end);
         if (greg) {
@@ -411,7 +412,7 @@ public final class CalendarActivity extends Activity {
                     end.getDayOfMonth(), end.getMonth().getDisplayName(TextStyle.SHORT, Locale.ENGLISH), end.getYear()));
             subtitle.setText(a[0] + " – " + b[0]);
         } else {
-            title.setText(range(ja[2], Calendars.JALALI_MONTHS[ja[1] - 1], ja[0], jb[2], Calendars.JALALI_MONTHS[jb[1] - 1], jb[0]));
+            title.setText(Calendars.rtl(faRange(ja[2], Calendars.JALALI_MONTHS[ja[1] - 1], ja[0], jb[2], Calendars.JALALI_MONTHS[jb[1] - 1], jb[0])));
             subtitle.setText(range(start.getDayOfMonth(), start.getMonth().getDisplayName(TextStyle.SHORT, Locale.ENGLISH), start.getYear(),
                     end.getDayOfMonth(), end.getMonth().getDisplayName(TextStyle.SHORT, Locale.ENGLISH), end.getYear()));
         }
@@ -433,7 +434,7 @@ public final class CalendarActivity extends Activity {
             int y = selected.getYear();
             title.setText(String.valueOf(y));
             int[] j1 = Calendars.toJalali(LocalDate.of(y, 1, 1)), j2 = Calendars.toJalali(LocalDate.of(y, 12, 31));
-            subtitle.setText(j1[0] + " – " + j2[0]);
+            subtitle.setText(Calendars.rtl(Calendars.fa(j1[0]) + " – " + Calendars.fa(j2[0])));
             for (int m = 0; m < 12; m++) {
                 firsts[m] = LocalDate.of(y, m + 1, 1);
                 lengths[m] = firsts[m].lengthOfMonth();
@@ -442,7 +443,7 @@ public final class CalendarActivity extends Activity {
             }
         } else {
             int y = Calendars.toJalali(selected)[0];
-            title.setText(String.valueOf(y));
+            title.setText(Calendars.fa(y));
             subtitle.setText(Calendars.fromJalali(y, 1, 1).getYear() + " – " + Calendars.fromJalali(y, 12, 1).getYear());
             int[] tj = Calendars.toJalali(today);
             for (int m = 0; m < 12; m++) {
@@ -453,7 +454,7 @@ public final class CalendarActivity extends Activity {
             }
         }
         YearView yv = new YearView(this, ui);
-        yv.setData(names, firsts, lengths, current, occ, today);
+        yv.setData(names, firsts, lengths, current, occ, today, !greg);
         yv.setListener(new YearView.Listener() {
             @Override public void onMonth(int m) {
                 LocalDate f = firsts[m];
@@ -478,7 +479,15 @@ public final class CalendarActivity extends Activity {
         HolidayRepo.get(this).ensure(cities, greg ? selected.getYear() : firsts[11].getYear());
     }
 
-    /** "22 – 28 Azar 1405", or across months / years. */
+    /** {@link #range} in Persian digits: "۲۲ – ۲۸ آذر ۱۴۰۵". */
+    private static String faRange(int d1, String m1, int y1, int d2, String m2, int y2) {
+        String a = Calendars.fa(d1), b = Calendars.fa(d2);
+        if (y1 != y2) return a + " " + m1 + " " + Calendars.fa(y1) + " – " + b + " " + m2 + " " + Calendars.fa(y2);
+        if (!m1.equals(m2)) return a + " " + m1 + " – " + b + " " + m2 + " " + Calendars.fa(y2);
+        return a + " – " + b + " " + m2 + " " + Calendars.fa(y2);
+    }
+
+    /** "22 – 28 Dec 2026", or across months / years. */
     private static String range(int d1, String m1, int y1, int d2, String m2, int y2) {
         if (y1 != y2) return d1 + " " + m1 + " " + y1 + " – " + d2 + " " + m2 + " " + y2;
         if (!m1.equals(m2)) return d1 + " " + m1 + " – " + d2 + " " + m2 + " " + y2;
@@ -488,7 +497,7 @@ public final class CalendarActivity extends Activity {
     private String monthName(LocalDate first) {
         if (greg) return first.getMonth().getDisplayName(TextStyle.FULL, Locale.ENGLISH) + " " + first.getYear();
         int[] j = Calendars.toJalali(first);
-        return Calendars.JALALI_MONTHS[j[1] - 1] + " " + j[0];
+        return Calendars.jalaliMonth(j[0], j[1]);
     }
 
     /** A day with its three dates and everything on it. */
@@ -499,7 +508,6 @@ public final class CalendarActivity extends Activity {
         boolean now = d.equals(today());
         if (now && !selectedCard) card.setBackground(ui.outline(ui.surface, ui.accent, 20));
         boolean isRed = CalendarData.red(occ, d);
-        int col = CalendarData.column(d);
         String[] lab = CalendarData.labels(d);
 
         LinearLayout top = new LinearLayout(this);
@@ -508,7 +516,7 @@ public final class CalendarActivity extends Activity {
         wd.setText(d.getDayOfWeek().getDisplayName(TextStyle.FULL, Locale.ENGLISH) + (now ? "  ·  " + getString(R.string.today) : ""));
         top.addView(wd, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         TextView wdFa = ui.line(13, isRed ? red : ui.sub, Ui.MEDIUM);
-        wdFa.setText(CalendarData.FA_WEEKDAYS[col]);
+        wdFa.setText(Week.faName(d.getDayOfWeek()));
         top.addView(wdFa);
         card.addView(top);
 
@@ -715,6 +723,12 @@ public final class CalendarActivity extends Activity {
         PopupMenu m = new PopupMenu(new android.view.ContextThemeWrapper(this, ui.dark ? android.R.style.Theme_Material : android.R.style.Theme_Material_Light), anchor);
         Menu menu = m.getMenu();
         menu.add(0, 1, 0, R.string.gregorian_months).setCheckable(true).setChecked(greg);
+        android.view.SubMenu week = menu.addSubMenu(0, 5, 1, R.string.week_starts_on);
+        java.time.DayOfWeek[] starts = {java.time.DayOfWeek.SATURDAY, java.time.DayOfWeek.SUNDAY, java.time.DayOfWeek.MONDAY};
+        for (int i = 0; i < starts.length; i++) {
+            week.add(1, 50 + i, i, starts[i].getDisplayName(TextStyle.FULL, Locale.ENGLISH)).setChecked(starts[i] == store.calWeekStart());
+        }
+        week.setGroupCheckable(1, true, true);
         menu.add(0, 2, 1, R.string.international_days).setCheckable(true).setChecked(store.calWorld());
         menu.add(0, 3, 2, R.string.ancient_festivals).setCheckable(true).setChecked(store.calAncient());
         menu.add(0, 4, 3, R.string.phone_events).setCheckable(true).setChecked(store.calPhone() && CalendarData.canReadEvents(this));
@@ -735,6 +749,12 @@ public final class CalendarActivity extends Activity {
                 store.setCalWorld(!store.calWorld());
             } else if (id == 3) {
                 store.setCalAncient(!store.calAncient());
+            } else if (id == 5) {
+                return false;                      // opens the list of days
+            } else if (id >= 50 && id < 53) {
+                store.setCalWeekStart(starts[id - 50]);
+                Week.use(starts[id - 50]);
+                CalendarWidget.updateAll(this);
             } else if (id == 4) {
                 setPhoneEvents(!(store.calPhone() && CalendarData.canReadEvents(this)));
                 return true;
@@ -794,7 +814,7 @@ public final class CalendarActivity extends Activity {
             LocalDate d = pickedDate(cal[0], year.getValue(), month.getValue(), day.getValue());
             current[0] = d;
             String[] lab = CalendarData.labels(d);
-            result.setText(d.getDayOfWeek().getDisplayName(TextStyle.FULL, Locale.ENGLISH) + "  ·  " + CalendarData.FA_WEEKDAYS[CalendarData.column(d)]
+            result.setText(d.getDayOfWeek().getDisplayName(TextStyle.FULL, Locale.ENGLISH) + "  ·  " + Week.faName(d.getDayOfWeek())
                     + "\n" + lab[0] + "\n" + lab[1] + "\n" + lab[2]);
         };
         final Runnable setup = () -> {
@@ -808,6 +828,7 @@ public final class CalendarActivity extends Activity {
                 dd = j[2];
                 months = Calendars.JALALI_MONTHS;
                 len = Calendars.jalaliMonthLength(y, m);
+                year.setDisplayedValues(null);           // before the range changes (the list must match it)
                 year.setMinValue(1200);
                 year.setMaxValue(1600);
             } else if (cal[0] == 1) {
@@ -817,6 +838,7 @@ public final class CalendarActivity extends Activity {
                 months = new String[12];
                 for (int i = 0; i < 12; i++) months[i] = java.time.Month.of(i + 1).getDisplayName(TextStyle.FULL, Locale.ENGLISH);
                 len = d.lengthOfMonth();
+                year.setDisplayedValues(null);
                 year.setMinValue(1821);
                 year.setMaxValue(2221);
             } else {
@@ -826,17 +848,18 @@ public final class CalendarActivity extends Activity {
                 dd = h[2];
                 months = Calendars.HIJRI_MONTHS;
                 len = Calendars.hijriMonthLength(y, m);
+                year.setDisplayedValues(null);
                 year.setMinValue(1240);
                 year.setMaxValue(1650);
             }
+            year.setDisplayedValues(cal[0] == 1 ? null : faNumbers(year.getMinValue(), year.getMaxValue()));
             year.setValue(Math.max(year.getMinValue(), Math.min(year.getMaxValue(), y)));
             month.setDisplayedValues(null);
             month.setMinValue(1);
             month.setMaxValue(12);
             month.setDisplayedValues(months);
             month.setValue(m);
-            day.setMinValue(1);
-            day.setMaxValue(len);
+            setDays(day, len, cal[0] != 1);
             day.setValue(Math.min(dd, len));
             // Before Android 10 changing the range turns wrapping back on (1600 would wrap to 1200).
             for (NumberPicker p : new NumberPicker[]{day, month, year}) p.setWrapSelectorWheel(false);
@@ -852,7 +875,7 @@ public final class CalendarActivity extends Activity {
             int len = monthLen(cal[0], year.getValue(), month.getValue());
             if (day.getMaxValue() != len) {
                 int v = Math.min(day.getValue(), len);
-                day.setMaxValue(len);
+                setDays(day, len, cal[0] != 1);
                 day.setValue(v);
                 day.setWrapSelectorWheel(false);
             }
@@ -890,6 +913,20 @@ public final class CalendarActivity extends Activity {
             st.putString("date", current[0].toString());
             return st;
         });
+    }
+
+    /** Day picker 1…len, in Persian digits for the Persian and Hijri calendars. */
+    private static void setDays(NumberPicker day, int len, boolean persian) {
+        day.setDisplayedValues(null);
+        day.setMinValue(1);
+        day.setMaxValue(len);
+        day.setDisplayedValues(persian ? faNumbers(1, len) : null);
+    }
+
+    private static String[] faNumbers(int from, int to) {
+        String[] out = new String[to - from + 1];
+        for (int i = 0; i < out.length; i++) out[i] = Calendars.fa(from + i);
+        return out;
     }
 
     private static int monthLen(int cal, int y, int m) {

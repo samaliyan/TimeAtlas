@@ -300,4 +300,5 @@
     <string name="edit_reminder">Change reminder %1$s</string>
     <string name="change_time">Change time</string>
     <string name="city_options">Options for %1$s</string>
+    <string name="week_starts_on">Week starts on</string>
 </resources>

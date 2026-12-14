@@ -13,6 +13,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
@@ -30,8 +31,6 @@ import java.util.Set;
  * days and ancient festivals), holidays of the countries in the user's list, and the phone's own events.
  */
 final class CalendarData {
-    static final String[] FA_WEEKDAYS = {"شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه"};
-    static final String[] EN_WEEKDAYS = {"Sat", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri"};
 
     private static Occasions occasions;
 
@@ -53,18 +52,9 @@ final class CalendarData {
         return occasions;
     }
 
-    /** Column of a date in a Saturday-first week (0 = Saturday … 6 = Friday). */
-    static int column(LocalDate d) {
-        return (d.getDayOfWeek().getValue() + 1) % 7;
-    }
-
-    static LocalDate weekStart(LocalDate d) {
-        return d.minusDays(column(d));
-    }
-
     /** Iran's calendar marks Fridays and official holidays in red. */
     static boolean red(Occasions occ, LocalDate d) {
-        return column(d) == 6 || occ.isIranHoliday(d);
+        return d.getDayOfWeek() == DayOfWeek.FRIDAY || occ.isIranHoliday(d);
     }
 
     /** A holiday of another country, e.g. "Australia: Christmas Day". */
@@ -153,37 +143,11 @@ final class CalendarData {
         return out;
     }
 
-    /** "22 Azar 1405" / "13 December 2026" / "2 Jumada II 1448" for a day. */
+    /** "۲۲ آذر ۱۴۰۵" / "13 December 2026" / "۲ جمادی‌الثانی ۱۴۴۸" for a day. */
     static String[] labels(LocalDate d) {
-        int[] j = Calendars.toJalali(d);
-        String fa = j[2] + " " + Calendars.JALALI_MONTHS[j[1] - 1] + " " + j[0];
+        String fa = Calendars.jalaliLabel(d, true);
         String gr = d.getDayOfMonth() + " " + d.getMonth().getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH) + " " + d.getYear();
         return new String[]{fa, gr, Calendars.hijriLabel(d)};
-    }
-
-    /**
-     * The other calendars' months covered by a month: "Nov – Dec 2026  ·  Jumada I – II 1448" for a Persian
-     * month, "Azar – Dey 1405  ·  …" for a Gregorian one. Years are written on both sides when they differ.
-     */
-    static String otherMonths(LocalDate first, LocalDate last, boolean greg) {
-        String other;
-        if (greg) {
-            int[] a = Calendars.toJalali(first), b = Calendars.toJalali(last);
-            other = span(Calendars.JALALI_MONTHS[a[1] - 1], a[0], Calendars.JALALI_MONTHS[b[1] - 1], b[0]);
-        } else {
-            other = span(first.getMonth().getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.ENGLISH), first.getYear(),
-                    last.getMonth().getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.ENGLISH), last.getYear());
-        }
-        int[] h1 = Calendars.toHijri(first), h2 = Calendars.toHijri(last);
-        String hijri = span(Calendars.HIJRI_MONTHS[h1[1] - 1], h1[0], Calendars.HIJRI_MONTHS[h2[1] - 1], h2[0]);
-        return other + "  ·  " + hijri;
-    }
-
-    /** "Nov – Dec 2026", "Dec 2026 – Jan 2027", or "Rajab 1448" when both ends are the same month. */
-    static String span(String m1, int y1, String m2, int y2) {
-        if (y1 != y2) return m1 + " " + y1 + " – " + m2 + " " + y2;
-        if (m1.equals(m2)) return m1 + " " + y2;
-        return m1 + " – " + m2 + " " + y2;
     }
 
     static String time(long ms, boolean h24) {

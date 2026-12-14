@@ -84,6 +84,7 @@ public final class CalendarWidget extends AppWidgetProvider {
     static RemoteViews build(Context c) {
         Store s = new Store(c);
         boolean greg = s.calGregorian();
+        Week.use(s.calWeekStart());
         Occasions occ = CalendarData.occasions(c);
         LocalDate today = LocalDate.now(ZoneId.systemDefault());
         LocalDate first;
@@ -97,21 +98,24 @@ public final class CalendarWidget extends AppWidgetProvider {
             int[] j = Calendars.toJalali(today);
             first = Calendars.fromJalali(j[0], j[1], 1);
             len = Calendars.jalaliMonthLength(j[0], j[1]);
-            title = Calendars.JALALI_MONTHS[j[1] - 1] + " " + j[0];
+            title = Calendars.jalaliMonth(j[0], j[1]);
         }
         LocalDate last = first.plusDays(len - 1);
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_calendar);
         v.setTextViewText(R.id.cal_title, title);
-        v.setTextViewText(R.id.cal_sub, CalendarData.otherMonths(first, last, greg).split("  ·  ")[0]);
+        v.setTextViewText(R.id.cal_sub, Calendars.otherMonths(first, last, greg).split("  ·  ")[0]);
         for (int i = 0; i < 7; i++) {
+            java.time.DayOfWeek wd = Week.dayAt(i);
+            boolean fri = wd == java.time.DayOfWeek.FRIDAY;
+            String name = Week.enShort(wd);
             if (Build.VERSION.SDK_INT >= 31) {
-                v.setTextViewText(HEADS[i], CalendarData.EN_WEEKDAYS[i]);
-                v.setColorStateList(HEADS[i], "setTextColor", i == 6 ? R.color.widget_red : R.color.widget_sub);
+                v.setTextViewText(HEADS[i], name);
+                v.setColorStateList(HEADS[i], "setTextColor", fri ? R.color.widget_red : R.color.widget_sub);
             } else {
-                v.setTextViewText(HEADS[i], i == 6 ? red(CalendarData.EN_WEEKDAYS[i]) : CalendarData.EN_WEEKDAYS[i]);
+                v.setTextViewText(HEADS[i], fri ? red(name) : name);
             }
         }
-        int start = CalendarData.column(first);
+        int start = Week.column(first);
         int rowsNeeded = (start + len + 6) / 7;
         for (int r = 0; r < 6; r++) v.setViewVisibility(ROWS[r], r < rowsNeeded ? View.VISIBLE : View.GONE);
         for (int i = 0; i < 42; i++) {
@@ -124,7 +128,7 @@ public final class CalendarWidget extends AppWidgetProvider {
             }
             LocalDate date = first.plusDays(d);
             int jd = Calendars.toJalali(date)[2];
-            String a = String.valueOf(greg ? date.getDayOfMonth() : jd), b = String.valueOf(greg ? jd : date.getDayOfMonth());
+            String a = greg ? String.valueOf(date.getDayOfMonth()) : Calendars.fa(jd), b = greg ? Calendars.fa(jd) : String.valueOf(date.getDayOfMonth());
             SpannableStringBuilder sb = new SpannableStringBuilder(a).append('\n');
             int k = sb.length();
             sb.append(b);
