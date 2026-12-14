@@ -72,7 +72,7 @@ public final class MainActivity extends Activity {
     private TextView nowBtn, doneBtn;
     private ImageButton addBtn, menuBtn, shareBtn, bellBtn, calBtn;
     private LinearLayout undoBar;
-    private View tipView;
+    private View tipView, panelHost;
     private TextView undoText, undoBtn;
     private long stoppedAt = -1;           // when the app went to the background (to come back to "Now")
     private TimeRulerView ruler;
@@ -105,6 +105,7 @@ public final class MainActivity extends Activity {
         if (customMs >= 0) ruler.setTime(customMs);     // after rotation or a theme change: keep the chosen moment
         updater = new Updater(this, ui);
         if (saved == null) Updater.cleanup(this);
+        if (Updater.isDownloading()) Toast.makeText(this, R.string.update_downloading, Toast.LENGTH_SHORT).show();
         wxRepo = WeatherRepo.get(this);
         holidays = HolidayRepo.get(this);
         if (saved == null && (store.dstAlerts() || store.weatherAlerts())) Notifier.askOnce(this, store);
@@ -127,6 +128,7 @@ public final class MainActivity extends Activity {
         holidays.addListener(holidaysChanged);
         reload();
         handleIntent(getIntent());
+        Updater.resumePending(this);
         if (weatherOn) wxRepo.refresh(cities, false);
         holidays.refresh(cities);
         Reminders.rescheduleAll(this);     // alarms are lost on force-stop / some battery savers; cheap to set again
@@ -270,6 +272,7 @@ public final class MainActivity extends Activity {
             row.addView(middle, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1));
             ScrollView ps = new ScrollView(this);
             ps.addView(panel);
+            panelHost = ps;
             LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1);
             plp.rightMargin = ui.dp(8);
             row.addView(ps, plp);
@@ -277,6 +280,7 @@ public final class MainActivity extends Activity {
         } else {
             root.addView(middle, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
             root.addView(panel);
+            panelHost = panel;
         }
         return root;
     }
@@ -553,6 +557,7 @@ public final class MainActivity extends Activity {
         emptyView.setVisibility(empty ? View.VISIBLE : View.GONE);
         scroll.setVisibility(empty ? View.GONE : View.VISIBLE);
         panel.setVisibility(empty ? View.GONE : View.VISIBLE);
+        panelHost.setVisibility(panel.getVisibility());        // in landscape the list then takes the full width
         applyEditMode();
         refresh();
     }
@@ -969,7 +974,10 @@ public final class MainActivity extends Activity {
         menuBtn.setVisibility(editMode ? View.GONE : View.VISIBLE);
         doneBtn.setVisibility(editMode ? View.VISIBLE : View.GONE);
         title.setText(editMode ? R.string.edit_list : R.string.app_name);
-        if (panel != null && !cities.isEmpty()) panel.setVisibility(editMode ? View.GONE : View.VISIBLE);
+        if (panel != null && !cities.isEmpty()) {
+            panel.setVisibility(editMode ? View.GONE : View.VISIBLE);
+            panelHost.setVisibility(panel.getVisibility());
+        }
     }
 
     private void removeCity(City c) {

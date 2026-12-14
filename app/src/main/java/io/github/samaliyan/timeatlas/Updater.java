@@ -58,6 +58,29 @@ final class Updater {
     private static BroadcastReceiver receiver;
     private static volatile int sessionId = -1;
     private static volatile String token;
+    private static volatile Intent pendingConfirm;     // the installer's "Install?" screen not shown yet
+
+    static boolean isDownloading() {
+        return downloading;
+    }
+
+    /** Shows the installer's confirmation if it could not be opened while the app was in the background. */
+    static void resumePending(Activity a) {
+        Intent confirm = pendingConfirm;
+        if (confirm == null) return;
+        pendingConfirm = null;
+        cancelReadyNotice(a);
+        try {
+            a.startActivity(confirm);
+        } catch (RuntimeException e) {
+            Toast.makeText(a, R.string.install_failed, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private static void cancelReadyNotice(Context c) {
+        android.app.NotificationManager nm = c.getSystemService(android.app.NotificationManager.class);
+        if (nm != null) nm.cancel(77);
+    }
 
     Updater(Activity a, Ui ui) {
         act = a;
@@ -239,7 +262,7 @@ final class Updater {
         new Thread(() -> {
             PackageInstaller pi = app.getPackageManager().getPackageInstaller();
             int id = -1;
-            boolean committed = false;
+            boolean committed = false, registeredHere = receiver == null;
             try {
                 registerReceiver(app);
                 PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
@@ -271,7 +294,7 @@ final class Updater {
                         // already gone
                     }
                 }
-                unregister(app);
+                if (registeredHere) unregister(app);      // an earlier installation may still be waiting for it
                 new android.os.Handler(android.os.Looper.getMainLooper()).post(() ->
                         Toast.makeText(app, R.string.install_failed, Toast.LENGTH_LONG).show());
             }
@@ -305,6 +328,8 @@ final class Updater {
                                 // fall back to the notification
                             }
                         }
+                        // Kept as well: opening TimeAtlas again shows it (also when notifications are off).
+                        pendingConfirm = confirm;
                         PendingIntent tap = PendingIntent.getActivity(app, 5, confirm,
                                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
                         Notifier.post(app, Notifier.CH_ALERTS, 77, app.getString(R.string.update_ready),
@@ -312,6 +337,8 @@ final class Updater {
                     }
                     return;
                 }
+                pendingConfirm = null;
+                cancelReadyNotice(app);
                 if (st == PackageInstaller.STATUS_FAILURE_CONFLICT || st == PackageInstaller.STATUS_FAILURE_INCOMPATIBLE) {
                     Toast.makeText(app, R.string.install_conflict, Toast.LENGTH_LONG).show();
                 } else if (st != PackageInstaller.STATUS_SUCCESS && st != PackageInstaller.STATUS_FAILURE_ABORTED) {

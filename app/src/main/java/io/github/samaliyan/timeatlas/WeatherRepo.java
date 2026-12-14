@@ -79,6 +79,7 @@ final class WeatherRepo {
     private final List<Listener> listeners = new ArrayList<>();
     private final AtomicBoolean queued = new AtomicBoolean();
     private final java.util.LinkedHashMap<String, City> pending = new java.util.LinkedHashMap<>();
+    private boolean pendingForce;          // guarded by pending: a waiting request was a manual refresh
     private volatile boolean busy;
     private volatile long lastOmAttempt;
 
@@ -152,16 +153,20 @@ final class WeatherRepo {
     void refresh(List<City> cities, boolean force) {
         synchronized (pending) {
             for (City c : cities) pending.put(c.key(), c);     // joins a request that is already waiting
+            pendingForce |= force;                             // and a manual refresh stays manual
         }
         if (!force && !queued.compareAndSet(false, true)) return;
         worker.execute(() -> {
             queued.set(false);
             List<City> list;
+            boolean f;
             synchronized (pending) {
                 list = new ArrayList<>(pending.values());
+                f = pendingForce;
                 pending.clear();
+                pendingForce = false;
             }
-            if (!list.isEmpty()) work(list, force);
+            if (!list.isEmpty()) work(list, f);
         });
         if (force) notifyChanged();     // lets screens show "Updating…"
     }
@@ -196,7 +201,7 @@ final class WeatherRepo {
         return null;
     }
 
-    private void geocodeIfNeeded(City c) {
+    private void geocodeIfNeeded(City c, boolean force) {
         if (c.hasCoords() || "UTC".equals(c.zoneId) || c.zoneId.startsWith("Etc/")) return;
         City known = Zones.db(app).byKey(c.key());
         if (known != null && known.hasCoords()) return;
@@ -204,7 +209,7 @@ final class WeatherRepo {
         long now = System.currentTimeMillis();
         if (g != null && !g.startsWith("x") && !g.startsWith("r")) return;                                   // known
         if (g != null && g.startsWith("x") && now - parseLong(g.substring(1)) < 7 * 24 * Weather.HOUR) return;   // not found
-        if (g != null && g.startsWith("r") && now - parseLong(g.substring(1)) < 6 * Weather.HOUR) return;        // offline
+        if (g != null && g.startsWith("r") && !force && now - parseLong(g.substring(1)) < 6 * Weather.HOUR) return;   // offline
         try {
             double[] ll = WeatherSources.pickGeocode(httpGet(WeatherSources.geocodeUrl(c.name), 0, null), c.countryCode, c.zoneId);
             geo.edit().putString(c.key(), ll != null
@@ -224,7 +229,7 @@ final class WeatherRepo {
             boolean changed = false;
             List<Place> list = new ArrayList<>();
             for (City c : cities) {
-                geocodeIfNeeded(c);
+                geocodeIfNeeded(c, force);
                 Place p = place(c);
                 if (p == null || list.contains(p)) continue;
                 if (!p.loaded) {

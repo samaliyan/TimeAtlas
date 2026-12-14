@@ -291,4 +291,5 @@
     <string name="open_website">Open website</string>
     <string name="in_city">in %1$s</string>
     <string name="convert">Convert</string>
+    <string name="update_downloading">The update is still downloading</string>
 </resources>

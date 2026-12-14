@@ -63,8 +63,8 @@ final class TimeRulerView extends View {
         gestures = new GestureDetector(c, new GestureDetector.SimpleOnGestureListener() {
             @Override public boolean onDown(MotionEvent e) {
                 scroller.forceFinished(true);
+                changed = flinging || snapping;     // stopping a slide must still settle on a quarter hour
                 flinging = snapping = false;
-                changed = false;
                 return true;
             }
 

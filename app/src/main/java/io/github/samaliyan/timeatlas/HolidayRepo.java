@@ -140,12 +140,16 @@ final class HolidayRepo {
 
     // ------------------------------------------------------------------ storage and network
 
-    /** Deletes years and countries not refreshed for 4 months (cities removed, years long past). */
+    /** Deletes years long past (more than a year before last year); current files are kept even when old. */
     static void prune(Context c) {
         File[] files = new File(c.getFilesDir(), "holidays").listFiles();
         if (files == null) return;
-        long old = System.currentTimeMillis() - 120L * 24 * 3_600_000L;
-        for (File f : files) if (f.lastModified() < old && !f.delete()) f.deleteOnExit();
+        int keepFrom = LocalDate.now(ZoneId.systemDefault()).getYear() - 2;
+        for (File f : files) {
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("_(\\d{4})\\.").matcher(f.getName());
+            boolean past = m.find() && Integer.parseInt(m.group(1)) < keepFrom;
+            if ((past || f.getName().endsWith(".tmp")) && !f.delete()) f.deleteOnExit();
+        }
     }
 
     private String rawFor(String cc, int year) {
