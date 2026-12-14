@@ -22,6 +22,7 @@ public final class WeatherTest {
     private static final Path FIX = Paths.get("tests/fixtures");
 
     public static void main(String[] args) throws Exception {
+        jsonDepth();
         json();
         mapping();
         consensus();
@@ -286,6 +287,30 @@ public final class WeatherTest {
         } catch (Exception e) {
             return false;
         }
+    }
+
+    /** A hostile answer nested very deep is refused with an error the callers catch, not a crashed thread. */
+    static void jsonDepth() {
+        StringBuilder deep = new StringBuilder();
+        for (int i = 0; i < 100000; i++) deep.append('[');
+        boolean refused = false;
+        try {
+            Json.parse(deep.toString());
+        } catch (RuntimeException e) {
+            refused = true;
+        }
+        check(refused, "JSON nested 100000 deep is refused as an error");
+        StringBuilder ok = new StringBuilder();
+        for (int i = 0; i < 30; i++) ok.append("{\"a\":[");
+        ok.append("1");
+        for (int i = 0; i < 30; i++) ok.append("]}");
+        boolean parsed;
+        try {
+            parsed = Json.parse(ok.toString()) != null;
+        } catch (RuntimeException e) {
+            parsed = false;
+        }
+        check(parsed, "JSON nested 60 levels (objects and arrays) still reads");
     }
 
     static void check(boolean ok, String what) {

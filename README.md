@@ -11,7 +11,7 @@ A light, offline world clock for Android that answers the question most clock ap
 - **Weather, cross-checked** — every city shows the forecast for the moment you are looking at (now or any time up to 10 days ahead). Five independent forecasts (ECMWF, NOAA GFS, DWD ICON, UK Met Office, MET Norway) are compared: you see their middle value, a rain chance equal to the share of sources expecting rain, and a clear warning when they disagree. Tap it for 48 hours, 10 days and each source's own numbers.
 - **Calendar** — week, month and year in Persian or Gregorian months, with the Persian, Gregorian and Hijri date of every day; all of Iran's official occasions and holidays (lunar ones included), international days, ancient Iranian festivals, other countries' holidays and your phone's events; a date converter and a month widget. Occasion data: [persian-calendar/events](https://github.com/persian-calendar/events) (CC0), from the University of Tehran's official calendar.
 - **Meeting planner** — every city's working day as a bar; see when everyone is at work (or the least bad time), pick a time and send it to the main screen. Working hours and days off are editable per city.
-- **Holidays and calendars** — public holidays, weekends and upcoming clock changes under each city; the Persian (Jalali) date in the app and on widgets. Iran's holidays are calculated from the official calendar (lunar holidays after the published calendar are marked approximate); other countries come from [Nager.Date](https://date.nager.at/).
+- **Holidays and calendars** — public holidays, weekends and upcoming clock changes under each city; the Persian (Jalali) date in the app and on widgets. Iran's holidays are calculated from the official calendar (lunar dates follow the official month starts from 1430 to 1449 AH, about 2008–2028; outside that range they are calculated and marked approximate); other countries come from [Nager.Date](https://date.nager.at/).
 - **Reminders** at another city's time, optionally added to your calendar; **alerts** before clock changes and for severe weather that most sources agree on.
 - **City clock widget** — one city with an analog clock (Android 12+), date and weather; your own **names** for cities; **sunrise and sunset** in the weather screen.
 - **Share** the converted times as text, **12/24-hour** and **light/dark** theme, drag to reorder, long-press a city to make it home.
@@ -40,7 +40,7 @@ There are no third-party libraries. Local builds are signed with the debug key; 
 
 | What | How |
 | --- | --- |
-| Core logic (time math, DST, search, storage, share text, weather consensus, Jalali/Hijri calendars, Iran and Nager.Date holidays, meeting planner, sunrise, alerts, reminders) — about 790 checks | `bash tests/run_core.sh` (runs on every build) |
+| Core logic (time math, DST, search, storage, share text, weather consensus, Jalali/Hijri calendars, Iran and Nager.Date holidays, meeting planner, sunrise, alerts, reminders) — about 850 checks | `bash tests/run_core.sh` (runs on every build) |
 | Full app on Android 8.0 and Android 14 emulators: every screen, widget on the home screen, in-app update from GitHub; screenshots go to the `ui-results-26` / `ui-results-34` branches | *Actions → UI test (emulator) → Run workflow* |
 
 ## Weather data

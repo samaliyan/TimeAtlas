@@ -22,9 +22,11 @@ import java.util.List;
 public final class CityClockProvider extends AppWidgetProvider {
 
     @Override public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
-        for (int id : ids) update(c, m, id);
-        WeatherJob.sync(c);
-        Reminders.scheduleNewDay(c);
+        Background.run(this, () -> {
+            for (int id : ids) update(c, m, id);
+            WeatherJob.sync(c);
+            Reminders.scheduleNewDay(c);
+        });
     }
 
     @Override public void onAppWidgetOptionsChanged(Context c, AppWidgetManager m, int id, Bundle o) {

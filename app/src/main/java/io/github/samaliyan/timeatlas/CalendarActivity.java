@@ -103,8 +103,19 @@ public final class CalendarActivity extends Activity {
         });
     }
 
+    // Past midnight (or after a clock change) "today" moves: draw the calendar again.
+    private final android.content.BroadcastReceiver dayChanged = new android.content.BroadcastReceiver() {
+        @Override public void onReceive(android.content.Context c, Intent i) {
+            render();
+        }
+    };
+
     @Override protected void onResume() {
         super.onResume();
+        android.content.IntentFilter f = new android.content.IntentFilter(Intent.ACTION_DATE_CHANGED);
+        f.addAction(Intent.ACTION_TIME_CHANGED);
+        f.addAction(Intent.ACTION_TIMEZONE_CHANGED);
+        registerReceiver(dayChanged, f);
         h24 = store.use24h();
         cities = store.cities();
         if (store.calPhone() && !CalendarData.canReadEvents(this)) store.setCalPhone(false);   // access taken back
@@ -116,6 +127,7 @@ public final class CalendarActivity extends Activity {
 
     @Override protected void onPause() {
         super.onPause();
+        unregisterReceiver(dayChanged);
         HolidayRepo.get(this).removeListener(holidaysChanged);
     }
 
@@ -160,9 +172,12 @@ public final class CalendarActivity extends Activity {
             render();
         });
         bar.addView(todayBtn);
-        ImageButton convert = ui.iconButton(Icons.Kind.CONVERT, ui.text, getString(R.string.convert_date));
+        TextView convert = ui.pill(getString(R.string.convert), false);
+        convert.setContentDescription(getString(R.string.convert_date));
         convert.setOnClickListener(v -> convertDialog());
-        bar.addView(convert, new LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)));
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        clp.leftMargin = ui.dp(8);
+        bar.addView(convert, clp);
         ImageButton more = ui.iconButton(Icons.Kind.MORE, ui.text, getString(R.string.more_options));
         more.setOnClickListener(this::options);
         bar.addView(more, new LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)));
@@ -180,7 +195,7 @@ public final class CalendarActivity extends Activity {
                 render();
                 scroll.scrollTo(0, 0);
             });
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ui.dp(40), 1);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ui.dp(44), 1);
             if (i > 0) lp.leftMargin = ui.dp(8);
             tabs.addView(b, lp);
         }
@@ -310,6 +325,7 @@ public final class CalendarActivity extends Activity {
         card.setPadding(ui.dp(4), ui.dp(8), ui.dp(4), ui.dp(4));
         card.addView(monthView);
         content.addView(card, params(0));
+        addLegend(false);
         monthView.setContentDescription(monthName(first) + ". " + getString(R.string.selected_day) + ": " + describe(selected));
 
         dayCardSlot = new LinearLayout(this);
@@ -352,7 +368,7 @@ public final class CalendarActivity extends Activity {
             list.addView(none);
         }
         content.addView(list, params(0));
-        addLegend();
+        addSource();
     }
 
     /** A tap on a day of the shown month: only the selection and the day card change. */
@@ -386,7 +402,8 @@ public final class CalendarActivity extends Activity {
         Map<LocalDate, List<CalendarData.Foreign>> foreign = cacheForeign;
         Map<LocalDate, List<CalendarData.Event>> events = cacheEvents;
         for (int i = 0; i < 7; i++) content.addView(dayCard(start.plusDays(i), foreign, events, false), params(i == 0 ? 0 : 8));
-        addLegend();
+        addLegend(true);
+        addSource();
     }
 
     private void renderYear() {
@@ -584,10 +601,11 @@ public final class CalendarActivity extends Activity {
         return CalendarData.events(this, from, to);
     }
 
-    private void addLegend() {
+    /** What the colours and dots mean (right under the month grid). */
+    private void addLegend(boolean spaced) {
         LinearLayout l = new LinearLayout(this);
         l.setGravity(Gravity.CENTER_VERTICAL);
-        l.setPadding(ui.dp(6), ui.dp(14), 0, 0);
+        l.setPadding(ui.dp(6), ui.dp(spaced ? 14 : 10), 0, 0);
         int[] colors = {red, ui.sub, amber, ui.accent};
         int[] names = {R.string.legend_holiday, R.string.legend_occasion, R.string.legend_foreign, R.string.legend_event};
         for (int i = 0; i < 4; i++) {
@@ -605,6 +623,9 @@ public final class CalendarActivity extends Activity {
             l.addView(t, tlp);
         }
         content.addView(l);
+    }
+
+    private void addSource() {
         TextView src = ui.text(11, ui.sub, Ui.REGULAR);
         src.setText(R.string.calendar_source);
         src.setPadding(ui.dp(6), ui.dp(10), ui.dp(6), 0);

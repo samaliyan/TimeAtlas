@@ -65,7 +65,7 @@ public final class PlannerTest {
         // From the CC0 "qamari" data (official Iranian month starts).
         check(Arrays.equals(Calendars.toHijri(LocalDate.of(2026, 3, 21)), new int[]{1447, 10, 1, 1}), "1 Shawwal 1447 = 21 Mar 2026");
         check(Arrays.equals(Calendars.toHijri(LocalDate.of(2025, 6, 27)), new int[]{1447, 1, 1, 1}), "1 Muharram 1447");
-        check(Calendars.toHijri(LocalDate.of(2020, 1, 1))[3] == 0, "outside the table → approximate");
+        check(Calendars.toHijri(LocalDate.of(2005, 1, 1))[3] == 0 && Calendars.toHijri(LocalDate.of(2020, 1, 1))[3] == 1, "outside the table (before 1430) → approximate; 2020 is in it");
         int[] t = Calendars.toHijri(LocalDate.of(2020, 1, 1));
         check(t[0] == 1441 && t[1] == 5, "tabular fallback is close (" + t[0] + "/" + t[1] + "/" + t[2] + ")");
         int bad = 0;
@@ -349,6 +349,30 @@ public final class PlannerTest {
         check(occ.isIranHoliday(LocalDate.of(2026, 3, 21)) && !occ.isIranHoliday(LocalDate.of(2026, 12, 21)), "Nowruz is a holiday, Yalda is not");
         check(Calendars.jalaliMonthLength(1403, 12) == 30 && Calendars.jalaliMonthLength(1404, 12) == 29, "Esfand length in leap / normal years");
         check(Calendars.hijriLabel(LocalDate.of(2030, 1, 1)).endsWith("≈"), "calculated Hijri dates are marked");
+        // The official table now starts at 1430: earlier holidays follow Iran's real dates.
+        check(Calendars.hijriExact(LocalDate.of(2009, 1, 1)) && !Calendars.hijriExact(LocalDate.of(2008, 12, 1)), "Hijri table covers 1430–1449");
+        boolean ashura2024 = false;
+        for (Calendars.Holiday h : Calendars.iranHolidays(2024)) ashura2024 |= h.name.equals("Ashura") && h.date.equals(LocalDate.of(2024, 7, 16)) && !h.approximate;
+        check(ashura2024, "Ashura 1446 is Tuesday 16 July 2024 (26 Tir 1403), as in Iran's calendar");
+        boolean adha2025 = false;
+        for (Calendars.Holiday h : Calendars.iranHolidays(2025)) adha2025 |= h.date.equals(LocalDate.of(2025, 6, 6));
+        check(adha2025, "Eid al-Adha 1446 is Friday 6 June 2025");
+        // Day by day the Hijri date runs on without gaps or repeats across both ends of the table.
+        LocalDate d0 = LocalDate.of(2008, 11, 1);
+        int[] prev = Calendars.toHijri(d0);
+        boolean continuous = true;
+        for (LocalDate d = d0.plusDays(1); d.isBefore(LocalDate.of(2029, 1, 1)); d = d.plusDays(1)) {
+            int[] h = Calendars.toHijri(d);
+            boolean next = (h[0] == prev[0] && h[1] == prev[1] && h[2] == prev[2] + 1)
+                    || (h[2] == 1 && (h[1] == prev[1] + 1 && h[0] == prev[0] || h[1] == 1 && prev[1] == 12 && h[0] == prev[0] + 1));
+            if (!next || !Calendars.fromHijri(h[0], h[1], h[2], new boolean[1]).equals(d)) {
+                continuous = false;
+                System.out.println("  break at " + d);
+                break;
+            }
+            prev = h;
+        }
+        check(continuous, "Hijri dates continuous 2008–2028 and round-trip");
         check(Calendars.hijriLabel(LocalDate.of(2026, 12, 13)).endsWith("1448"), "Hijri label: " + Calendars.hijriLabel(LocalDate.of(2026, 12, 13)));
         int total = 0;
         for (int y = 2020; y <= 2040; y++) total += occ.year(y).size();

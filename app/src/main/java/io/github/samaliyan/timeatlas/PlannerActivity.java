@@ -290,12 +290,13 @@ public final class PlannerActivity extends Activity {
         useBtn.setAlpha(selected >= 0 ? 1f : 0.5f);
     }
 
-    /** "10:00 – 11:30 (1h 30m)" in the home city's clock. */
+    /** "10:00 – 11:30 in London (1h 30m)", in the home city's clock. */
     private String range(Planner.Window w) {
         ZonedDateTime a = Instant.ofEpochMilli(w.start).atZone(homeZone), b = Instant.ofEpochMilli(w.end).atZone(homeZone);
         long min = w.minutes();
         String len = min >= 60 ? (min / 60) + "h" + (min % 60 != 0 ? " " + (min % 60) + "m" : "") : min + "m";
-        return TimeMath.time(a, h24) + " – " + TimeMath.time(b, h24) + "  (" + len + ")";
+        String where = home != null ? " " + getString(R.string.in_city, store.label(home)) : "";
+        return TimeMath.time(a, h24) + " – " + TimeMath.time(b, h24) + where + "  (" + len + ")";
     }
 
     private void selectResult() {

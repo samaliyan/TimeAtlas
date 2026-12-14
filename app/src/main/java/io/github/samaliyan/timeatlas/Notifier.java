@@ -45,10 +45,14 @@ final class Notifier {
     }
 
     static void post(Context c, String channel, int id, String title, String text) {
+        Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        post(c, channel, id, title, text, PendingIntent.getActivity(c, id, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+    }
+
+    /** Same, opening {@code pi} when tapped. */
+    static void post(Context c, String channel, int id, String title, String text, PendingIntent pi) {
         if (!allowed(c)) return;
         ensureChannels(c);
-        Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-        PendingIntent pi = PendingIntent.getActivity(c, id, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification n = new Notification.Builder(c, channel)
                 .setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle(title)

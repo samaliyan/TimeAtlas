@@ -14,7 +14,7 @@ final class YearView extends View {
     interface Listener { void onMonth(int index); }
 
     private final Ui ui;
-    private final float dp;
+    private final float dp, fs;
     private final Paint title = new Paint(Paint.ANTI_ALIAS_FLAG), num = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint head = new Paint(Paint.ANTI_ALIAS_FLAG), fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final int red;
@@ -31,12 +31,13 @@ final class YearView extends View {
         super(c);
         this.ui = ui;
         dp = c.getResources().getDisplayMetrics().density;
-        title.setTextSize(13 * dp);
+        fs = Math.max(1f, Math.min(c.getResources().getConfiguration().fontScale, 1.2f));
+        title.setTextSize(14 * dp * fs);
         title.setTypeface(Ui.MEDIUM);
         num.setTextAlign(Paint.Align.CENTER);
-        num.setTextSize(9.5f * dp);
+        num.setTextSize(10.5f * dp * fs);
         head.setTextAlign(Paint.Align.CENTER);
-        head.setTextSize(8.5f * dp);
+        head.setTextSize(9.5f * dp * fs);
         red = ui.dark ? 0xFFFF7A72 : 0xFFD93025;
     }
 
@@ -58,18 +59,18 @@ final class YearView extends View {
 
     private float blockH() {
         float cell = (getWidth() / 3f - 8 * dp) / 7f;
-        return 26 * dp + 14 * dp + 6 * cell * 0.92f + 12 * dp;
+        return 26 * dp * fs + 14 * dp * fs + 6 * cell * 0.95f + 12 * dp;
     }
 
     @Override protected void onMeasure(int w, int h) {
         int width = MeasureSpec.getSize(w);
         float cell = (width / 3f - 8 * dp) / 7f;
-        setMeasuredDimension(width, (int) (4 * (26 * dp + 14 * dp + 6 * cell * 0.92f + 12 * dp)));
+        setMeasuredDimension(width, (int) (4 * (26 * dp * fs + 14 * dp * fs + 6 * cell * 0.95f + 12 * dp)));
     }
 
     @Override protected void onDraw(Canvas c) {
         if (names == null) return;
-        float bw = getWidth() / 3f, bh = blockH(), cell = (bw - 8 * dp) / 7f, rowH = cell * 0.92f;
+        float bw = getWidth() / 3f, bh = blockH(), cell = (bw - 8 * dp) / 7f, rowH = cell * 0.95f;
         for (int m = 0; m < 12; m++) {
             float x0 = (m % 3) * bw + 4 * dp, y0 = (m / 3) * bh;
             if (m == currentMonth) {
@@ -77,16 +78,16 @@ final class YearView extends View {
                 c.drawRoundRect(x0 - 2 * dp, y0 + 2 * dp, x0 + bw - 6 * dp, y0 + bh - 4 * dp, 12 * dp, 12 * dp, fill);
             }
             title.setColor(m == currentMonth ? ui.accent : ui.text);
-            c.drawText(names[m], x0 + 4 * dp, y0 + 20 * dp, title);
+            c.drawText(names[m], x0 + 4 * dp, y0 + 20 * dp * fs, title);
             for (int i = 0; i < 7; i++) {
                 head.setColor(i == 6 ? red : ui.sub);
-                c.drawText(CalendarData.EN_WEEKDAYS[i].substring(0, 1), x0 + cell * i + cell / 2, y0 + 34 * dp, head);
+                c.drawText(CalendarData.EN_WEEKDAYS[i].substring(0, 1), x0 + cell * i + cell / 2, y0 + 36 * dp * fs, head);
             }
             int start = CalendarData.column(firsts[m]);
             for (int d = 0; d < lengths[m]; d++) {
                 LocalDate date = firsts[m].plusDays(d);
                 int pos = start + d;
-                float cx = x0 + cell * (pos % 7) + cell / 2, cy = y0 + 40 * dp + (pos / 7) * rowH + rowH * 0.7f;
+                float cx = x0 + cell * (pos % 7) + cell / 2, cy = y0 + 40 * dp * fs + (pos / 7) * rowH + rowH * 0.7f;
                 boolean now = date.equals(today);
                 if (now) {
                     fill.setColor(ui.accent);

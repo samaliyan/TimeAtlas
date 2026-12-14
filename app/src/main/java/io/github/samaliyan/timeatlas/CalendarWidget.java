@@ -118,9 +118,12 @@ public final class CalendarWidget extends AppWidgetProvider {
         }
         // Today's official occasions (Iran's), in Persian.
         List<String> titles = new ArrayList<>();
-        for (Occasions.Occasion o : occ.on(today)) if (o.group == Occasions.Group.IRAN) titles.add(o.title);
+        // One per line, without the year notes in brackets, so a title is not broken in the middle.
+        for (Occasions.Occasion o : occ.on(today)) {
+            if (o.group == Occasions.Group.IRAN) titles.add(o.title.replaceAll("\\s*\\([^)]*\\)\\s*$", "").trim());
+        }
         v.setViewVisibility(R.id.cal_today, titles.isEmpty() ? View.GONE : View.VISIBLE);
-        v.setTextViewText(R.id.cal_today, String.join("، ", titles));
+        v.setTextViewText(R.id.cal_today, String.join("\n", titles));
         PendingIntent pi = PendingIntent.getActivity(c, 3, CalendarActivity.open(c, null)
                         .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);

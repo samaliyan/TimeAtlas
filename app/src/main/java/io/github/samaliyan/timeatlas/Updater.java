@@ -51,15 +51,29 @@ final class Updater {
     private static final Pattern CODE = Pattern.compile("code=(\\d{1,9})");
 
     private final Activity act;
+    private final Context app;
     private final Ui ui;
-    private volatile boolean checking, downloading, cancelled;
-    private BroadcastReceiver receiver;
-    private volatile int sessionId = -1;
-    private volatile String token;
+    // One download and one installation at a time for the whole app (the screens each have an Updater).
+    private static volatile boolean checking, downloading, cancelled;
+    private static BroadcastReceiver receiver;
+    private static volatile int sessionId = -1;
+    private static volatile String token;
 
     Updater(Activity a, Ui ui) {
         act = a;
+        app = a.getApplicationContext();
         this.ui = ui;
+    }
+
+    /** Deletes a downloaded APK left from an earlier update (after it was installed or abandoned). */
+    static void cleanup(Context c) {
+        if (downloading || receiver != null) return;
+        File dir = new File(c.getCacheDir(), "update");
+        File[] files = dir.listFiles();
+        if (files == null) return;
+        for (File f : files) {
+            if (!f.delete()) f.deleteOnExit();
+        }
     }
 
     int versionCode() {
@@ -115,7 +129,7 @@ final class Updater {
 
     private void offer(String version, int code, String notes) {
         StringBuilder msg = new StringBuilder(act.getString(R.string.update_message, version, code, versionName(), versionCode()));
-        String n = shortNotes(notes, 420);
+        String n = shortNotes(notes, 260);
         if (!n.isEmpty()) msg.append("\n\n").append(n);
         new AlertDialog.Builder(act, ui.dialogTheme())
                 .setTitle(R.string.update_title)
@@ -168,10 +182,10 @@ final class Updater {
                 if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("cache");
                 HttpURLConnection c = open(APK_URL, 30000);
                 long len = c.getContentLengthLong();
-                if (len > MAX_APK) throw new IOException("too big");
                 int total = 0, last = -1;
                 boolean zip = false;
                 try (InputStream in = c.getInputStream(); OutputStream out = new FileOutputStream(tmp)) {
+                    if (len > MAX_APK) throw new IOException("too big");
                     byte[] buf = new byte[16384];
                     int n;
                     while ((n = in.read(buf)) > 0) {
@@ -196,16 +210,14 @@ final class Updater {
                     c.disconnect();
                 }
                 if (!zip || total < 10_000) throw new IOException("not an apk");
-                PackageInfo pi = act.getPackageManager().getPackageArchiveInfo(tmp.getAbsolutePath(), 0);
-                if (pi == null || !act.getPackageName().equals(pi.packageName)) throw new IOException("wrong package");
+                PackageInfo pi = app.getPackageManager().getPackageArchiveInfo(tmp.getAbsolutePath(), 0);
+                if (pi == null || !app.getPackageName().equals(pi.packageName)) throw new IOException("wrong package");
                 int code = Build.VERSION.SDK_INT >= 28 ? (int) pi.getLongVersionCode() : versionCodeOld(pi);
                 if (code <= versionCode()) throw new IOException("not newer");
                 if (apk.exists() && !apk.delete()) throw new IOException("cache");
                 if (!tmp.renameTo(apk)) throw new IOException("rename");
-                ui(() -> {
-                    dismiss(dlg);
-                    install(apk);
-                });
+                ui(() -> dismiss(dlg));
+                install(apk);              // also when the screen was rotated or closed meanwhile
             } catch (Exception e) {
                 //noinspection ResultOfMethodCallIgnored
                 tmp.delete();
@@ -225,12 +237,14 @@ final class Updater {
     @SuppressLint("InlinedApi")
     private void install(final File apk) {
         new Thread(() -> {
+            PackageInstaller pi = app.getPackageManager().getPackageInstaller();
+            int id = -1;
+            boolean committed = false;
             try {
-                registerReceiver();
-                PackageInstaller pi = act.getPackageManager().getPackageInstaller();
+                registerReceiver(app);
                 PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
-                params.setAppPackageName(act.getPackageName());
-                int id = pi.createSession(params);
+                params.setAppPackageName(app.getPackageName());
+                id = pi.createSession(params);
                 sessionId = id;
                 try (PackageInstaller.Session s = pi.openSession(id)) {
                     try (OutputStream o = s.openWrite("TimeAtlas.apk", 0, apk.length()); InputStream in = new FileInputStream(apk)) {
@@ -243,13 +257,23 @@ final class Updater {
                         throw e;
                     }
                     token = UUID.randomUUID().toString();
-                    Intent it = new Intent(ACTION).setPackage(act.getPackageName()).putExtra("token", token);
+                    Intent it = new Intent(ACTION).setPackage(app.getPackageName()).putExtra("token", token);
                     // Mutable: the installer adds the result to this intent. (The flag is ignored before Android 12.)
                     int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE;
-                    s.commit(PendingIntent.getBroadcast(act.getApplicationContext(), id, it, flags).getIntentSender());
+                    s.commit(PendingIntent.getBroadcast(app, id, it, flags).getIntentSender());
+                    committed = true;
                 }
             } catch (Exception e) {
-                ui(() -> Toast.makeText(act, R.string.install_failed, Toast.LENGTH_LONG).show());
+                if (!committed && id >= 0) {
+                    try {
+                        pi.abandonSession(id);
+                    } catch (RuntimeException ignored) {
+                        // already gone
+                    }
+                }
+                unregister(app);
+                new android.os.Handler(android.os.Looper.getMainLooper()).post(() ->
+                        Toast.makeText(app, R.string.install_failed, Toast.LENGTH_LONG).show());
             }
         }, "update-install").start();
     }
@@ -259,9 +283,8 @@ final class Updater {
      * still arrives if the screen that started the update is closed meanwhile; it unregisters itself at the end.
      */
     @SuppressLint("InlinedApi")
-    private synchronized void registerReceiver() {
+    private static synchronized void registerReceiver(final Context app) {
         if (receiver != null) return;
-        final Context app = act.getApplicationContext();
         receiver = new BroadcastReceiver() {
             @Override public void onReceive(Context ctx, Intent it) {
                 // Accept only the answer for our own session (older Android lets any app send broadcasts).
@@ -272,11 +295,20 @@ final class Updater {
                     Intent confirm = confirmIntent(it);
                     if (confirm != null) {
                         confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                        try {
-                            app.startActivity(confirm);
-                        } catch (Exception e) {
-                            Toast.makeText(app, R.string.install_failed, Toast.LENGTH_LONG).show();
+                        // Android 10+ does not open screens for an app in the background: then a notification
+                        // carries the "Install" step until the user taps it.
+                        if (inForeground()) {
+                            try {
+                                app.startActivity(confirm);
+                                return;
+                            } catch (Exception ignored) {
+                                // fall back to the notification
+                            }
                         }
+                        PendingIntent tap = PendingIntent.getActivity(app, 5, confirm,
+                                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                        Notifier.post(app, Notifier.CH_ALERTS, 77, app.getString(R.string.update_ready),
+                                app.getString(R.string.update_ready_text), tap);
                     }
                     return;
                 }
@@ -285,7 +317,7 @@ final class Updater {
                 } else if (st != PackageInstaller.STATUS_SUCCESS && st != PackageInstaller.STATUS_FAILURE_ABORTED) {
                     Toast.makeText(app, R.string.install_failed, Toast.LENGTH_LONG).show();
                 }
-                unregister();
+                unregister(app);
             }
         };
         // Not exported on Android 13+; on older versions the random token above rejects foreign broadcasts.
@@ -298,18 +330,27 @@ final class Updater {
                 : (Intent) it.getParcelableExtra(Intent.EXTRA_INTENT);
     }
 
-    private synchronized void unregister() {
+    private static boolean inForeground() {
+        android.app.ActivityManager.RunningAppProcessInfo info = new android.app.ActivityManager.RunningAppProcessInfo();
+        android.app.ActivityManager.getMyMemoryState(info);
+        return info.importance <= android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND;
+    }
+
+    private static synchronized void unregister(Context app) {
         try {
-            if (receiver != null) act.getApplicationContext().unregisterReceiver(receiver);
+            if (receiver != null) app.unregisterReceiver(receiver);
         } catch (Exception ignored) {
             // already unregistered
         }
         receiver = null;
     }
 
-    /** Called when the screen closes: stops a running download. A started installation still finishes. */
+    /**
+     * Called when the screen goes away. Leaving the app stops a running download; a rotation or theme
+     * change does not (the download goes on and installs when done). A started installation always finishes.
+     */
     void destroy() {
-        cancelled = true;
+        if (act.isFinishing() && !act.isChangingConfigurations()) cancelled = true;
     }
 
     // ------------------------------------------------------------------ network helpers
@@ -330,7 +371,13 @@ final class Updater {
             c.setInstanceFollowRedirects(false);
             c.setRequestProperty("User-Agent", "TimeAtlas-updater");
             c.setRequestProperty("Accept", "application/vnd.github+json, application/octet-stream, */*");
-            int st = c.getResponseCode();
+            int st;
+            try {
+                st = c.getResponseCode();
+            } catch (IOException e) {
+                c.disconnect();
+                throw e;
+            }
             if (st >= 300 && st < 400) {
                 String loc = c.getHeaderField("Location");
                 c.disconnect();

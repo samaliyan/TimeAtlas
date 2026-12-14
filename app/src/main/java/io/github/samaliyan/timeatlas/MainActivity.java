@@ -47,6 +47,7 @@ import java.util.List;
 public final class MainActivity extends Activity {
     private static final String S_CUSTOM = "custom", S_ANCHOR = "anchor", S_EDIT = "edit";
     private static final int REQ_PLANNER = 7;
+    static final String EXTRA_ADD_REMINDER = "add_reminder";
     private static final int[] LEADS = {0, 5, 15, 30, 60};
     private static final int[] LEAD_NAMES = {R.string.lead_0, R.string.lead_5, R.string.lead_15, R.string.lead_30, R.string.lead_60};
 
@@ -70,6 +71,9 @@ public final class MainActivity extends Activity {
     private TextView title, caption, timeLabel, dateLabel;
     private TextView nowBtn, doneBtn;
     private ImageButton addBtn, menuBtn, shareBtn, bellBtn, calBtn;
+    private LinearLayout undoBar;
+    private TextView undoText, undoBtn;
+    private long stoppedAt = -1;           // when the app went to the background (to come back to "Now")
     private TimeRulerView ruler;
     private final List<Row> rows = new ArrayList<>();
 
@@ -99,6 +103,7 @@ public final class MainActivity extends Activity {
         setContentView(buildLayout());
         if (customMs >= 0) ruler.setTime(customMs);     // after rotation or a theme change: keep the chosen moment
         updater = new Updater(this, ui);
+        if (saved == null) Updater.cleanup(this);
         wxRepo = WeatherRepo.get(this);
         holidays = HolidayRepo.get(this);
         if (saved == null && (store.dstAlerts() || store.weatherAlerts())) Notifier.askOnce(this, store);
@@ -120,6 +125,7 @@ public final class MainActivity extends Activity {
         wxRepo.addListener(wxListener);
         holidays.addListener(holidaysChanged);
         reload();
+        handleIntent(getIntent());
         if (weatherOn) wxRepo.refresh(cities, false);
         holidays.refresh(cities);
         Reminders.rescheduleAll(this);     // alarms are lost on force-stop / some battery savers; cheap to set again
@@ -131,6 +137,32 @@ public final class MainActivity extends Activity {
             f.addAction(Intent.ACTION_DATE_CHANGED);
             registerReceiver(clockReceiver, f, RECEIVER_NOT_EXPORTED);   // system broadcasts still arrive
             receiverOn = true;
+        }
+    }
+
+    @Override protected void onStop() {
+        super.onStop();
+        stoppedAt = System.currentTimeMillis();
+    }
+
+    @Override protected void onStart() {
+        super.onStart();
+        // A time chosen long ago is no longer what the user is looking for: show the current time again.
+        if (stoppedAt > 0 && customMs >= 0 && System.currentTimeMillis() - stoppedAt > 10 * 60_000L && ruler != null) goLive();
+        stoppedAt = -1;
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleIntent(intent);
+    }
+
+    /** "Add reminder" from the Reminders screen opens the time picker here. */
+    private void handleIntent(Intent intent) {
+        if (intent != null && intent.getBooleanExtra(EXTRA_ADD_REMINDER, false)) {
+            intent.removeExtra(EXTRA_ADD_REMINDER);
+            if (!cities.isEmpty()) addReminder();
         }
     }
 
@@ -171,6 +203,7 @@ public final class MainActivity extends Activity {
     @SuppressWarnings("deprecation")
     @Override public void onBackPressed() {
         if (editMode) setEditMode(false);
+        else if (customMs >= 0) goLive();          // first back to the current time, then close
         else super.onBackPressed();
     }
 
@@ -226,11 +259,66 @@ public final class MainActivity extends Activity {
         middle.addView(scroll);
         emptyView = buildEmpty();
         middle.addView(emptyView, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
-        root.addView(middle, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        middle.addView(buildUndoBar(), new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
 
         panel = buildPanel();
-        root.addView(panel);
+        boolean landscape = getResources().getConfiguration().orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+        if (landscape) {
+            // Side by side: the list keeps its height instead of hiding behind the panel.
+            LinearLayout row = new LinearLayout(this);
+            row.addView(middle, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1));
+            ScrollView ps = new ScrollView(this);
+            ps.addView(panel);
+            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1);
+            plp.rightMargin = ui.dp(8);
+            row.addView(ps, plp);
+            root.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        } else {
+            root.addView(middle, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+            root.addView(panel);
+        }
         return root;
+    }
+
+    private View buildUndoBar() {
+        undoBar = new LinearLayout(this);
+        undoBar.setGravity(Gravity.CENTER_VERTICAL);
+        undoBar.setBackground(ui.round(ui.dark ? 0xFFE8EAED : 0xFF2B2F36, 16));
+        undoBar.setElevation(ui.dp(6));
+        undoBar.setPadding(ui.dp(18), ui.dp(4), ui.dp(6), ui.dp(4));
+        undoText = ui.line(15, ui.dark ? 0xFF202124 : 0xFFF1F3F6, Ui.REGULAR);
+        undoBar.addView(undoText, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        undoBtn = ui.line(15, ui.dark ? 0xFF1A56C8 : 0xFF8AB4F8, Ui.MEDIUM);
+        undoBtn.setText(R.string.undo);
+        undoBtn.setGravity(Gravity.CENTER);
+        undoBtn.setPadding(ui.dp(16), 0, ui.dp(16), 0);
+        undoBtn.setBackground(ui.ripple(null, 12));
+        undoBar.addView(undoBtn, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ui.dp(48)));
+        undoBar.setVisibility(View.GONE);
+        FrameLayout wrap = new FrameLayout(this);
+        wrap.setPadding(ui.dp(14), 0, ui.dp(14), ui.dp(12));
+        wrap.setClipToPadding(false);
+        wrap.addView(undoBar);
+        return wrap;
+    }
+
+    /** One-time tip above the list: what tapping and holding a city do (closed with ×). */
+    private View buildTip() {
+        LinearLayout tip = new LinearLayout(this);
+        tip.setGravity(Gravity.CENTER_VERTICAL);
+        tip.setBackground(ui.round(ui.accentSoft, 20));
+        tip.setPadding(ui.dp(16), ui.dp(6), ui.dp(4), ui.dp(6));
+        TextView t = ui.text(14, ui.text, Ui.REGULAR);
+        t.setText(R.string.main_tip);
+        t.setLineSpacing(0, 1.15f);
+        tip.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        ImageButton close = ui.iconButton(Icons.Kind.CLOSE, ui.sub, getString(R.string.close));
+        close.setOnClickListener(v -> {
+            store.closeMainTip();
+            rebuildRows();
+        });
+        tip.addView(close, new LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)));
+        return tip;
     }
 
     private View buildEmpty() {
@@ -276,10 +364,10 @@ public final class MainActivity extends Activity {
         top.addView(caption, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         bellBtn = ui.iconButton(Icons.Kind.BELL, ui.sub, getString(R.string.add_reminder));
         bellBtn.setOnClickListener(v -> addReminder());
-        top.addView(bellBtn, new LinearLayout.LayoutParams(ui.dp(44), ui.dp(44)));
+        top.addView(bellBtn, new LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)));
         shareBtn = ui.iconButton(Icons.Kind.SHARE, ui.sub, getString(R.string.share));
         shareBtn.setOnClickListener(v -> share());
-        top.addView(shareBtn, new LinearLayout.LayoutParams(ui.dp(44), ui.dp(44)));
+        top.addView(shareBtn, new LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)));
         p.addView(top);
 
         LinearLayout mid = new LinearLayout(this);
@@ -445,6 +533,11 @@ public final class MainActivity extends Activity {
     private void rebuildRows() {
         list.removeAllViews();
         rows.clear();
+        if (!cities.isEmpty() && !editMode && !store.mainTipClosed()) {
+            LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            tlp.setMargins(ui.dp(14), ui.dp(5), ui.dp(14), ui.dp(5));
+            list.addView(buildTip(), tlp);
+        }
         for (City c : cities) {
             Row r = new Row(c);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -483,15 +576,15 @@ public final class MainActivity extends Activity {
             r.day.setTextColor(shift != 0 ? ui.accent : ui.sub);
             boolean isHome = r.city.equals(home);
             String label = store.label(r.city);
-            SpannableStringBuilder sb = new SpannableStringBuilder(label.equals(r.city.name) ? r.city.countryName()
-                    : r.city.name + ", " + r.city.countryName()).append("  ·  ");
+            // The difference first: it is what the row is for; the place comes after and may be cut.
+            SpannableStringBuilder sb = new SpannableStringBuilder();
             if (isHome) {
-                int s = sb.length();
                 sb.append(getString(R.string.home));
-                sb.setSpan(new ForegroundColorSpan(ui.accent), s, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                sb.setSpan(new ForegroundColorSpan(ui.accent), 0, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             } else {
                 sb.append(TimeMath.diffLabel(TimeMath.diffSeconds(homeZone, z, at)));
             }
+            sb.append("  ·  ").append(label.equals(r.city.name) ? r.city.countryName() : r.city.name);
             r.sub.setText(sb);
             if (!editMode && !t.toLocalDate().equals(r.noteDate)) updateNote(r, t);
             Weather.Hour wh = null;
@@ -572,7 +665,9 @@ public final class MainActivity extends Activity {
             text += (text.isEmpty() ? "" : "  ·  ") + Planner.clockChangeLabel(change, r.zone);
             if (holidayText.isEmpty()) color = ui.accent;
         }
-        if (text.isEmpty() && store.workWeek(r.city).weekend.contains(d.getDayOfWeek())) text = getString(R.string.weekend_today);
+        boolean weekend = text.isEmpty() && store.workWeek(r.city).weekend.contains(d.getDayOfWeek());
+        if (weekend) text = getString(R.string.weekend_today);
+        r.note.setTypeface(weekend ? Ui.REGULAR : Ui.MEDIUM);     // a weekend is ordinary; holidays stand out
         r.note.setText(text);
         r.note.setTextColor(color);
         r.note.setVisibility(text.isEmpty() ? View.GONE : View.VISIBLE);
@@ -644,7 +739,7 @@ public final class MainActivity extends Activity {
         customMs = -1;
         anchorKey = null;
         refresh();
-        ruler.setTime(System.currentTimeMillis());
+        ruler.jumpTo(System.currentTimeMillis());
     }
 
     private void share() {
@@ -667,7 +762,7 @@ public final class MainActivity extends Activity {
         if (customMs < 0) {
             pickTime(city, () -> {
                 // A time earlier than now (picked from "now") means tomorrow.
-                if (customMs >= 0 && customMs + 60_000L <= System.currentTimeMillis()) {   // before this minute
+                if (customMs >= 0 && customMs <= System.currentTimeMillis()) {   // now or earlier today = tomorrow
                     ZonedDateTime t = Instant.ofEpochMilli(customMs).atZone(ZoneId.of(city.zoneId));
                     setLocal(city, t.toLocalDate().plusDays(1), t.toLocalTime());
                 }
@@ -780,7 +875,6 @@ public final class MainActivity extends Activity {
 
     private void showMainMenu(View anchorView) {
         PopupMenu m = new PopupMenu(popupContext(), anchorView);
-        m.getMenu().add(0, 5, 0, R.string.calendar);
         if (cities.size() > 1) m.getMenu().add(0, 3, 0, R.string.planner);
         m.getMenu().add(0, 4, 1, R.string.reminders);
         if (!cities.isEmpty()) m.getMenu().add(0, 1, 2, R.string.edit_list);
@@ -875,9 +969,11 @@ public final class MainActivity extends Activity {
     }
 
     private void removeCity(City c) {
+        final int index = cities.indexOf(c);
+        final boolean wasHome = c.equals(home);
         cities.remove(c);
         store.setCities(cities);
-        if (c.equals(home)) {
+        if (wasHome) {
             home = cities.isEmpty() ? null : cities.get(0);
             store.setHome(home);
         }
@@ -885,7 +981,34 @@ public final class MainActivity extends Activity {
         rebuildRows();
         WidgetProvider.updateAll(this);
         CityClockProvider.updateAll(this);
+        // Its name and working hours stay stored, so Undo brings the city back exactly as it was.
+        showUndo(getString(R.string.city_removed, store.label(c)), () -> {
+            if (cities.contains(c)) return;
+            cities.add(Math.max(0, Math.min(index, cities.size())), c);
+            store.setCities(cities);
+            if (wasHome || home == null) {
+                home = c;
+                store.setHome(c);
+            }
+            rebuildRows();
+            WidgetProvider.updateAll(this);
+            CityClockProvider.updateAll(this);
+        });
     }
+
+    /** A bar at the bottom of the list for a few seconds: "Tokyo removed   Undo". */
+    private void showUndo(String text, Runnable undo) {
+        undoText.setText(text);
+        undoBtn.setOnClickListener(v -> {
+            undoBar.setVisibility(View.GONE);
+            undo.run();
+        });
+        undoBar.setVisibility(View.VISIBLE);
+        undoBar.removeCallbacks(hideUndo);
+        undoBar.postDelayed(hideUndo, 6000);
+    }
+
+    private final Runnable hideUndo = () -> undoBar.setVisibility(View.GONE);
 
     private void move(City c, int delta) {
         int from = cities.indexOf(c), to = from + delta;

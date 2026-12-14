@@ -161,7 +161,7 @@
     <string name="approximate">approx.</string>
     <string name="holiday_data">Holiday data</string>
     <string name="holiday_data_hint">Public holidays and where they come from</string>
-    <string name="holidays_attribution">Public holidays: Nager.Date (date.nager.at and nagerholidays.com). Iran: official calendar of the University of Tehran\'s Geophysics Institute; lunar holidays after the published calendar are approximate.</string>
+    <string name="holidays_attribution">Public holidays: Nager.Date (date.nager.at and nagerholidays.com). Iran: official calendar of the University of Tehran\'s Geophysics Institute; lunar holidays outside 1430–1449 AH (about 2008–2028) are calculated and approximate.</string>
 
     <!-- Working hours and planner -->
     <string name="working_hours">Working hours</string>
@@ -208,7 +208,7 @@
     <string name="reminder_past">That time has already passed. Pick a later time.</string>
     <string name="no_calendar">No calendar app found</string>
     <string name="no_reminders">No reminders</string>
-    <string name="no_reminders_hint">Pick a time on the main screen, then tap the bell.</string>
+    <string name="no_reminders_hint">Tap Add reminder, pick a time in one of your cities and save.</string>
     <string name="delete_reminder">Delete reminder %1$s</string>
     <string name="notifications_off">Notifications are off for TimeAtlas. Turn them on to get reminders and alerts.</string>
     <string name="open_settings">Open settings</string>
@@ -241,7 +241,7 @@
     <string name="city_widget_title">City clock</string>
     <string name="city_widget_city">City</string>
     <string name="city_widget_add">Add a city clock</string>
-    <string name="city_widget_add_hint">One city on your home screen, with an analog clock on Android 12 and later. Your home city first; touch and hold the widget to change it.</string>
+    <string name="city_widget_add_hint">One city with an analog clock. You can change the city later.</string>
 
     <!-- Calendar -->
     <string name="calendar">Calendar</string>
@@ -269,7 +269,7 @@
     <string name="legend_occasion">Occasion</string>
     <string name="legend_foreign">Other countries</string>
     <string name="legend_event">My events</string>
-    <string name="calendar_source">Occasions and holidays of Iran: official calendar of the University of Tehran (≈ marks a lunar date calculated beyond the published calendar). Other countries: Nager.Date.</string>
+    <string name="calendar_source">Occasions and holidays of Iran: official calendar of the University of Tehran (≈ marks a lunar date calculated outside the official month starts, 1430–1449 AH). Other countries: Nager.Date.</string>
     <string name="phone_events_hint">Show events from your phone\'s calendar here</string>
     <string name="calendar_permission_denied">Calendar access was not allowed. You can allow it in Android settings.</string>
     <string name="gregorian_months">Gregorian months</string>
@@ -279,6 +279,16 @@
     <string name="holidays_in">Holidays in %1$s</string>
     <string name="calendar_widget_name">Calendar</string>
     <string name="calendar_widget_add">Add a calendar widget</string>
-    <string name="calendar_widget_add_hint">This month on your home screen, with Iran\'s holidays and today\'s occasions</string>
+    <string name="calendar_widget_add_hint">This month with holidays and today\'s occasions</string>
     <string name="calendar_widget_description">This month with Iran\'s holidays</string>
+    <string name="update_ready">TimeAtlas update ready</string>
+    <string name="update_ready_text">Tap to install the new version.</string>
+    <string name="ruler_description">Time ruler, %1$s, %2$s. Swipe left or right to change the time.</string>
+    <string name="undo">Undo</string>
+    <string name="city_removed">%1$s removed</string>
+    <string name="reminder_deleted">Reminder deleted</string>
+    <string name="main_tip">Tap a city to set a time there. Touch and hold a city for weather, rename, working hours and more.</string>
+    <string name="open_website">Open website</string>
+    <string name="in_city">in %1$s</string>
+    <string name="convert">Convert</string>
 </resources>

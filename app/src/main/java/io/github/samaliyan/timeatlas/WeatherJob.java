@@ -26,8 +26,9 @@ public final class WeatherJob extends JobService {
         JobScheduler js = c.getSystemService(JobScheduler.class);
         if (js == null) return;
         Store s = new Store(c);
-        boolean need = WidgetProvider.hasWidgets(c) || CityClockProvider.hasWidgets(c)
-                || s.dstAlerts() || (s.weatherOn() && s.weatherAlerts());
+        // Alerts only count when the app may notify; otherwise nothing would use the hourly work.
+        boolean alerts = Notifier.allowed(c) && (s.dstAlerts() || (s.weatherOn() && s.weatherAlerts()));
+        boolean need = WidgetProvider.hasWidgets(c) || CityClockProvider.hasWidgets(c) || alerts;
         JobInfo pending = js.getPendingJob(ID);
         if (need && pending == null) {
             js.schedule(new JobInfo.Builder(ID, new ComponentName(c, WeatherJob.class))
@@ -45,11 +46,15 @@ public final class WeatherJob extends JobService {
                 Store s = new Store(this);
                 List<City> cities = s.cities();
                 // All cities when alerts are on or a city widget exists (it can show any city), else the widget's.
-                boolean all = s.weatherAlerts() || CityClockProvider.hasWidgets(this);
+                boolean all = (s.weatherAlerts() && Notifier.allowed(this)) || CityClockProvider.hasWidgets(this);
                 if (s.weatherOn()) WeatherRepo.get(this).refreshNow(all ? cities : s.widgetCities(cities));
+                if (Thread.currentThread().isInterrupted()) return;     // the system stopped the job
                 WidgetProvider.updateAll(this);
                 CityClockProvider.updateAll(this);
+                CalendarWidget.updateAll(this);     // also brings back the right colours after a dark-mode switch
                 alerts(this, s, cities);
+                WeatherRepo.prune(this);
+                HolidayRepo.prune(this);
             } catch (Throwable t) {
                 // A background failure must never take the app down; the next hourly run tries again.
                 android.util.Log.w("TimeAtlas", "background job failed", t);

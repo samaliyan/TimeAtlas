@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.4 — 2026-12-14
+
+Fixes and polish after an independent review.
+
+- Removing a city can be undone; deleted reminders too. The Reminders screen has an "Add reminder" button.
+- Each city now shows its time difference first, so it is never cut off; a one-time tip explains tap and hold.
+- Back (or coming back to the app after 10 minutes) returns to the current time after you picked another one.
+- Landscape: the city list and the time panel sit side by side.
+- Meeting planner: the result says in which city's clock it is, and the time line no longer covers the city times.
+- Calendar: bigger weekday names, the colour key right under the month, a "Convert" button; text follows the phone's text size; "today" moves at midnight while the calendar is open.
+- Iran's lunar dates and holidays are now exact back to 1430 AH (2008), not only from 2025.
+- Dialogs match the rest of the app (rounded, normal-case buttons).
+- Units: °F only when your home city uses it, not because the phone is set to US English.
+- Self-update: keeps downloading when the phone is turned; if the app is in the background, a notification offers the install; the downloaded file is deleted afterwards.
+- Background work is lighter: no hourly weather download when notifications are off and no widget is placed; old cached forecasts and holiday files are cleaned up; widget redraws no longer read files on the main thread; the midnight widget redraw is on time.
+- A quick double tap can no longer add the same city twice; a tap on the time ruler that does not move it no longer leaves "Now".
+- Safer handling of broken or hostile data from the internet, and of other apps sending messages to the widgets.
+- Build: third-party build steps are pinned to exact versions, and only the main branch is signed with the app key.
+
 ## 1.3 — 2026-12-13
 
 Calendar.

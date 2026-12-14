@@ -161,7 +161,7 @@ public final class SettingsActivity extends Activity {
                 new AlertDialog.Builder(this, ui.dialogTheme())
                         .setTitle(R.string.holiday_data)
                         .setMessage(R.string.holidays_attribution)
-                        .setPositiveButton("Nager.Date", (d, w) -> open("https://date.nager.at/"))
+                        .setPositiveButton(R.string.open_website, (d, w) -> open("https://date.nager.at/"))
                         .setNegativeButton(android.R.string.ok, null)
                         .show());
         item(getString(R.string.source_code), Updater.REPO_URL.replace("https://", ""), v -> open(Updater.REPO_URL));

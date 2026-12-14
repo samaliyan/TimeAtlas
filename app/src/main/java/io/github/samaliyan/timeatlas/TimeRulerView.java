@@ -53,6 +53,7 @@ final class TimeRulerView extends View {
     private float scrollPx = 0;
     private boolean touching = false, flinging = false, snapping = false;
     private long lastHourIndex = Long.MIN_VALUE;
+    private boolean changed;          // this touch moved the ruler
 
     TimeRulerView(Context c) {
         super(c);
@@ -63,10 +64,12 @@ final class TimeRulerView extends View {
             @Override public boolean onDown(MotionEvent e) {
                 scroller.forceFinished(true);
                 flinging = snapping = false;
+                changed = false;
                 return true;
             }
 
             @Override public boolean onScroll(MotionEvent e1, MotionEvent e2, float dx, float dy) {
+                changed = true;
                 scrollPx += dx;
                 moved(false);
                 return true;
@@ -74,6 +77,7 @@ final class TimeRulerView extends View {
 
             @Override public boolean onFling(MotionEvent e1, MotionEvent e2, float vx, float vy) {
                 int range = (int) (RANGE_DAYS * 24 * 60 * pxPerMin);
+                changed = true;
                 flinging = true;
                 scroller.fling((int) scrollPx, 0, (int) -vx, 0, -range, range, 0, 0);
                 postInvalidateOnAnimation();
@@ -82,6 +86,7 @@ final class TimeRulerView extends View {
 
             @Override public boolean onSingleTapUp(MotionEvent e) {
                 // Tapping a spot on the ruler moves that moment to the centre.
+                changed = true;
                 scrollPx += e.getX() - getWidth() / 2f;
                 moved(false);
                 return true;
@@ -123,7 +128,15 @@ final class TimeRulerView extends View {
     void setZone(ZoneId z, boolean use24h) {
         zone = z;
         h24 = use24h;
+        updateDescription();
         invalidate();
+    }
+
+    /** Stops any sliding at once and shows this moment (the "Now" button). */
+    void jumpTo(long epochMillis) {
+        scroller.forceFinished(true);
+        flinging = snapping = false;
+        setTime(epochMillis);
     }
 
     /** Moves the ruler without notifying the listener; ignored while the user is touching or it is moving. */
@@ -157,7 +170,8 @@ final class TimeRulerView extends View {
         if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) {
             touching = false;
             getParent().requestDisallowInterceptTouchEvent(false);
-            if (!flinging) snap();
+            // A touch that neither dragged nor tapped (e.g. a long press) changes nothing.
+            if (!flinging && changed) snap();
         }
         return handled || super.onTouchEvent(e);
     }
@@ -277,8 +291,7 @@ final class TimeRulerView extends View {
 
     private void updateDescription() {
         ZonedDateTime z = Instant.ofEpochMilli(time()).atZone(zone);
-        setContentDescription("Time ruler, " + TimeMath.time(z, h24) + ", " + TimeMath.day(z)
-                + ". Swipe left or right to change the time.");
+        setContentDescription(getContext().getString(R.string.ruler_description, TimeMath.time(z, h24), TimeMath.day(z)));
     }
 
     @Override public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info) {

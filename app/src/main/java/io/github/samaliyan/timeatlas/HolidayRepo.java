@@ -140,6 +140,14 @@ final class HolidayRepo {
 
     // ------------------------------------------------------------------ storage and network
 
+    /** Deletes years and countries not refreshed for 4 months (cities removed, years long past). */
+    static void prune(Context c) {
+        File[] files = new File(c.getFilesDir(), "holidays").listFiles();
+        if (files == null) return;
+        long old = System.currentTimeMillis() - 120L * 24 * 3_600_000L;
+        for (File f : files) if (f.lastModified() < old && !f.delete()) f.deleteOnExit();
+    }
+
     private String rawFor(String cc, int year) {
         String k = cc + "|" + year;
         String b = raw.get(k);
@@ -148,8 +156,8 @@ final class HolidayRepo {
         if (!f.isFile()) return null;
         try (InputStream in = new FileInputStream(f)) {
             b = new String(readAll(in), StandardCharsets.UTF_8);
-            raw.put(k, b);
-            return b;
+            String won = raw.putIfAbsent(k, b);       // a download stored meanwhile wins
+            return won != null ? won : b;
         } catch (IOException e) {
             return null;
         }

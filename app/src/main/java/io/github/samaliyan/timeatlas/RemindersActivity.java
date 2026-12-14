@@ -1,6 +1,7 @@
 package io.github.samaliyan.timeatlas;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
@@ -9,6 +10,7 @@ import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import java.time.Instant;
 import java.time.ZoneId;
@@ -21,6 +23,8 @@ public final class RemindersActivity extends Activity {
     private Store store;
     private LinearLayout list;
     private boolean warned;
+    private Reminder undo;
+    private TextView undoBtn;
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -50,6 +54,29 @@ public final class RemindersActivity extends Activity {
         list.setPadding(ui.dp(16), ui.dp(4), ui.dp(16), ui.dp(24));
         sv.addView(list);
         root.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+
+        LinearLayout bottom = new LinearLayout(this);
+        bottom.setPadding(ui.dp(16), ui.dp(8), ui.dp(16), ui.dp(16));
+        undoBtn = ui.pill(getString(R.string.undo), false);
+        undoBtn.setVisibility(View.GONE);
+        undoBtn.setOnClickListener(v -> {
+            if (undo != null && undo.atMillis > System.currentTimeMillis()) Reminders.add(this, undo);
+            undo = null;
+            undoBtn.setVisibility(View.GONE);
+            fill();
+        });
+        LinearLayout.LayoutParams ulp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ui.dp(48));
+        ulp.rightMargin = ui.dp(8);
+        bottom.addView(undoBtn, ulp);
+        TextView add = ui.pill(getString(R.string.add_reminder), true);
+        add.setOnClickListener(v -> {
+            // The reminder is set on the main screen: pick a time in a city there.
+            startActivity(new Intent(this, MainActivity.class).putExtra(MainActivity.EXTRA_ADD_REMINDER, true)
+                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP));
+            finish();
+        });
+        bottom.addView(add, new LinearLayout.LayoutParams(0, ui.dp(48), 1));
+        root.addView(bottom);
         setContentView(root);
     }
 
@@ -94,8 +121,8 @@ public final class RemindersActivity extends Activity {
             TextView name = ui.line(16, ui.text, Ui.MEDIUM);
             name.setText(r.title.isEmpty() ? getString(R.string.reminder) : r.title);
             TextView when = ui.text(13, ui.sub, Ui.REGULAR);
-            City city = Zones.db(this).byKey(r.cityKey);
-            ZonedDateTime there = Instant.ofEpochMilli(r.atMillis).atZone(city != null ? ZoneId.of(city.zoneId) : ZoneId.systemDefault());
+            ZoneId zone = Reminders.zoneOf(r);
+            ZonedDateTime there = Instant.ofEpochMilli(r.atMillis).atZone(zone != null ? zone : ZoneId.systemDefault());
             when.setText(TimeMath.day(there) + "\n" + Reminders.describe(this, r, true));
             when.setLineSpacing(0, 1.15f);
             text.addView(name);
@@ -107,6 +134,9 @@ public final class RemindersActivity extends Activity {
             del.setOnClickListener(v -> {
                 Reminders.remove(this, r.id);
                 fill();
+                Toast.makeText(this, R.string.reminder_deleted, Toast.LENGTH_SHORT).show();
+                undo = r;
+                undoBtn.setVisibility(View.VISIBLE);
             });
             row.addView(del, new LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);

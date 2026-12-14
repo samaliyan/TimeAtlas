@@ -47,6 +47,8 @@
         <TextClock
             android:id="@+id/preview_city_day"
             android:timeZone="Europe/London"
+            android:format12Hour="EEE d MMM"
+            android:format24Hour="EEE d MMM"
             style="@style/WidgetDay"
             android:layout_marginTop="0dp" />
 

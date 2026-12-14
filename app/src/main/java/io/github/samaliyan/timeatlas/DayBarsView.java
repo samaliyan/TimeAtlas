@@ -48,7 +48,7 @@ final class DayBarsView extends View {
     private static final long Q = 15 * 60_000L;
 
     private final Ui ui;
-    private final float dp;
+    private final float dp, fs;
     private final int touchSlop;
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint name = new Paint(Paint.ANTI_ALIAS_FLAG), info = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -73,13 +73,14 @@ final class DayBarsView extends View {
         this.ui = ui;
         dp = c.getResources().getDisplayMetrics().density;
         touchSlop = ViewConfiguration.get(c).getScaledTouchSlop();
-        name.setTextSize(15 * dp);
+        fs = Math.max(1f, Math.min(c.getResources().getConfiguration().fontScale, 1.3f));
+        name.setTextSize(15 * dp * fs);
         name.setTypeface(Ui.MEDIUM);
         name.setColor(ui.text);
-        info.setTextSize(13 * dp);
+        info.setTextSize(13 * dp * fs);
         info.setTypeface(Ui.REGULAR);
         info.setColor(ui.sub);
-        axis.setTextSize(11 * dp);
+        axis.setTextSize(11 * dp * fs);
         axis.setColor(ui.sub);
         axis.setTextAlign(Paint.Align.CENTER);
         colWork = ui.accent;
@@ -138,8 +139,13 @@ final class DayBarsView extends View {
         setContentDescription(sb.toString().trim());
     }
 
+    /** Height of a city's name line above its bar. */
+    private float labelH() {
+        return 26 * dp * fs;
+    }
+
     private float rowH() {
-        return 62 * dp;
+        return labelH() + 36 * dp;
     }
 
     private float top() {
@@ -184,7 +190,7 @@ final class DayBarsView extends View {
             Line l = lines.get(i);
             float y0 = top() + i * rowH();
             // name on the left, local time and state at the selection on the right
-            float textY = y0 + 16 * dp;
+            float textY = y0 + 16 * dp * fs;
             String right = "";
             if (selected >= 0) {
                 ZonedDateTime z = Instant.ofEpochMilli(selected).atZone(l.zone);
@@ -199,7 +205,7 @@ final class DayBarsView extends View {
             c.drawText(right, getWidth() - pad() - rightW, textY, info);
 
             // the bar: one segment per run of equal state
-            float by = y0 + 26 * dp;
+            float by = y0 + labelH();
             r.set(pad(), by, getWidth() - pad(), by + barH);
             int save = c.save();
             android.graphics.Path clip = new android.graphics.Path();
@@ -220,7 +226,7 @@ final class DayBarsView extends View {
         }
 
         // Shared working time (or the best compromise) across all bars.
-        float bandTop = top() + 22 * dp, bandBottom = top() + (lines.size() - 1) * rowH() + 26 * dp + barH + 4 * dp;
+        float bandTop = top() + labelH() - 4 * dp, bandBottom = top() + (lines.size() - 1) * rowH() + labelH() + barH + 4 * dp;
         fill.setStyle(Paint.Style.STROKE);
         fill.setStrokeWidth(2 * dp);
         fill.setColor(ui.dark ? 0xFF7CE0A6 : 0xFF14945A);
@@ -238,8 +244,12 @@ final class DayBarsView extends View {
         if (selected >= from && selected < to) {
             float x = xOf(selected);
             fill.setColor(ui.text);
-            c.drawRect(x - dp, top() + 20 * dp, x + dp, bandBottom + 2 * dp, fill);
-            c.drawCircle(x, top() + 20 * dp, 4 * dp, fill);
+            // Only across the bars, never through the names and times written above them.
+            for (int i = 0; i < lines.size(); i++) {
+                float by = top() + i * rowH() + labelH();
+                c.drawRect(x - dp, by - 3 * dp, x + dp, by + barH + 3 * dp, fill);
+            }
+            c.drawCircle(x, top() + labelH() - 4 * dp, 3.5f * dp, fill);
         }
     }
 
@@ -292,7 +302,7 @@ final class DayBarsView extends View {
         if (rel < 0) return -1;
         int i = (int) (rel / rowH());
         if (i >= lines.size()) return -1;
-        return rel - i * rowH() < 24 * dp ? i : -1;
+        return rel - i * rowH() < labelH() - 2 * dp ? i : -1;
     }
 
     private void pick(float x) {

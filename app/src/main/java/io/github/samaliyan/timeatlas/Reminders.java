@@ -97,16 +97,23 @@ public final class Reminders extends BroadcastReceiver {
             long m = Instant.ofEpochMilli(now).atZone(z).toLocalDate().plusDays(1).atStartOfDay(z).toInstant().toEpochMilli();
             next = Math.min(next, m);
         }
-        if (next == Long.MAX_VALUE) am.cancel(pi);
-        else am.setWindow(AlarmManager.RTC, next + 5_000L, 60_000L, pi);   // no wake-up needed: the screen is off
+        if (next == Long.MAX_VALUE) {
+            am.cancel(pi);
+        } else if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) {
+            am.setExact(AlarmManager.RTC, next + 5_000L, pi);      // no wake-up needed: the screen is off
+        } else {
+            am.setWindow(AlarmManager.RTC, next + 5_000L, 60_000L, pi);   // Android may widen this to 10 minutes
+        }
     }
 
     @Override public void onReceive(Context c, Intent intent) {
         String a = intent.getAction();
         if (DAY_ACTION.equals(a)) {
-            WidgetProvider.updateAll(c);
-            CityClockProvider.updateAll(c);
-            CalendarWidget.updateAll(c);             // each reschedules the next one
+            Background.run(this, () -> {
+                WidgetProvider.updateAll(c);
+                CityClockProvider.updateAll(c);
+                CalendarWidget.updateAll(c);         // each reschedules the next one
+            });
             return;
         }
         if (!ACTION.equals(a)) return;
@@ -123,14 +130,29 @@ public final class Reminders extends BroadcastReceiver {
      * "17:00 in Melbourne · 09:30 here". In the notification an early notice adds "in 10 min";
      * in the list it adds when the notice comes ("10 min before").
      */
+    /** The reminder city's zone, read from its key ("zone|name"), so any city works, also one not in the city list. */
+    static ZoneId zoneOf(Reminder r) {
+        int bar = r.cityKey.indexOf('|');
+        try {
+            return ZoneId.of(bar > 0 ? r.cityKey.substring(0, bar) : r.cityKey);
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    static String nameOf(Reminder r) {
+        int bar = r.cityKey.indexOf('|');
+        return bar >= 0 ? r.cityKey.substring(bar + 1) : r.cityKey;
+    }
+
     static String describe(Context c, Reminder r, boolean forList) {
         Store s = new Store(c);
         boolean h24 = s.use24h();
         String when = "";
-        City city = Zones.db(c).byKey(r.cityKey);
-        if (city != null) {
-            ZonedDateTime there = Instant.ofEpochMilli(r.atMillis).atZone(ZoneId.of(city.zoneId));
-            when = c.getString(R.string.reminder_in_city, TimeMath.time(there, h24), r.cityName.isEmpty() ? city.name : r.cityName);
+        ZoneId zone = zoneOf(r);
+        if (zone != null) {
+            ZonedDateTime there = Instant.ofEpochMilli(r.atMillis).atZone(zone);
+            when = c.getString(R.string.reminder_in_city, TimeMath.time(there, h24), r.cityName.isEmpty() ? nameOf(r) : r.cityName);
         }
         ZonedDateTime here = Instant.ofEpochMilli(r.atMillis).atZone(ZoneId.systemDefault());
         String local = c.getString(R.string.reminder_here, TimeMath.time(here, h24));

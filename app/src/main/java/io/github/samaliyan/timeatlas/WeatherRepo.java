@@ -78,6 +78,7 @@ final class WeatherRepo {
     private final Map<String, Place> places = new ConcurrentHashMap<>();
     private final List<Listener> listeners = new ArrayList<>();
     private final AtomicBoolean queued = new AtomicBoolean();
+    private final java.util.LinkedHashMap<String, City> pending = new java.util.LinkedHashMap<>();
     private volatile boolean busy;
     private volatile long lastOmAttempt;
 
@@ -128,6 +129,14 @@ final class WeatherRepo {
         return old != null ? old : p;
     }
 
+    /** Deletes cached forecasts not updated for 10 days (cities removed from the list). */
+    static void prune(Context c) {
+        File[] files = new File(c.getFilesDir(), "weather").listFiles();
+        if (files == null) return;
+        long old = System.currentTimeMillis() - 10L * 24 * Weather.HOUR;
+        for (File f : files) if (f.lastModified() < old && !f.delete()) f.deleteOnExit();
+    }
+
     /** Same as {@link #forecast} but reads the cache file now if needed (for the widget, off the UI). */
     Weather.Forecast forecastNow(City c) {
         Place p = place(c);
@@ -141,11 +150,18 @@ final class WeatherRepo {
      * {@code force}: ignore the hourly limit and the back-off (the user pressed refresh).
      */
     void refresh(List<City> cities, boolean force) {
-        final List<City> list = new ArrayList<>(cities);
+        synchronized (pending) {
+            for (City c : cities) pending.put(c.key(), c);     // joins a request that is already waiting
+        }
         if (!force && !queued.compareAndSet(false, true)) return;
         worker.execute(() -> {
             queued.set(false);
-            work(list, force);
+            List<City> list;
+            synchronized (pending) {
+                list = new ArrayList<>(pending.values());
+                pending.clear();
+            }
+            if (!list.isEmpty()) work(list, force);
         });
         if (force) notifyChanged();     // lets screens show "Updating…"
     }
@@ -154,6 +170,8 @@ final class WeatherRepo {
     void refreshNow(List<City> cities) {
         try {
             worker.submit(() -> work(cities, false)).get();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();       // the job was stopped: let its thread see it
         } catch (Exception ignored) {
             // the job simply tries again next time
         }
@@ -167,7 +185,7 @@ final class WeatherRepo {
         City known = Zones.db(app).byKey(c.key());
         if (known != null && known.hasCoords()) return new double[]{known.lat, known.lon};
         String g = geo.getString(c.key(), null);
-        if (g != null && !g.startsWith("x")) {
+        if (g != null && !g.startsWith("x") && !g.startsWith("r")) {
             String[] p = g.split(",");
             try {
                 return new double[]{Double.parseDouble(p[0]), Double.parseDouble(p[1])};
@@ -183,14 +201,18 @@ final class WeatherRepo {
         City known = Zones.db(app).byKey(c.key());
         if (known != null && known.hasCoords()) return;
         String g = geo.getString(c.key(), null);
-        if (g != null && (!g.startsWith("x") || System.currentTimeMillis() - parseLong(g.substring(1)) < 7 * 24 * Weather.HOUR)) return;
+        long now = System.currentTimeMillis();
+        if (g != null && !g.startsWith("x") && !g.startsWith("r")) return;                                   // known
+        if (g != null && g.startsWith("x") && now - parseLong(g.substring(1)) < 7 * 24 * Weather.HOUR) return;   // not found
+        if (g != null && g.startsWith("r") && now - parseLong(g.substring(1)) < 6 * Weather.HOUR) return;        // offline
         try {
             double[] ll = WeatherSources.pickGeocode(httpGet(WeatherSources.geocodeUrl(c.name), 0, null), c.countryCode, c.zoneId);
             geo.edit().putString(c.key(), ll != null
                     ? WeatherSources.coord(ll[0]) + "," + WeatherSources.coord(ll[1])
                     : "x" + System.currentTimeMillis()).apply();
         } catch (Exception e) {
-            // offline: try again next refresh
+            // Unreachable: try again in a few hours, not on every hourly run.
+            geo.edit().putString(c.key(), "r" + now).apply();
         }
     }
 
@@ -258,7 +280,10 @@ final class WeatherRepo {
                 rebuild(p);
             }
         } catch (Exception e) {
-            for (Place p : list) p.omError = "Not reachable";
+            for (Place p : list) {
+                p.omError = "Not reachable";
+                rebuild(p);                // forecasts older than KEEP go, also while offline
+            }
         }
     }
 
@@ -282,6 +307,7 @@ final class WeatherRepo {
             p.metError = "Not reachable";
             if (p.met == null) p.metAt = System.currentTimeMillis();
             p.metExpires = System.currentTimeMillis() + RETRY_AFTER;
+            rebuild(p);
         }
         try {
             Thread.sleep(250);      // spread requests out, as MET asks

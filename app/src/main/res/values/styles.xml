@@ -10,11 +10,24 @@
         <item name="android:colorPrimary">@color/accent</item>
     </style>
 
+    <!-- Dialogs match the app: rounded like the cards, buttons in normal case. -->
     <style name="Dialog.Light" parent="android:Theme.Material.Light.Dialog.Alert">
         <item name="android:colorAccent">#FF2563EB</item>
+        <item name="android:windowBackground">@drawable/dialog_bg_light</item>
+        <item name="android:buttonBarButtonStyle">@style/DialogButton.Light</item>
     </style>
     <style name="Dialog.Dark" parent="android:Theme.Material.Dialog.Alert">
         <item name="android:colorAccent">#FF7AB0FF</item>
+        <item name="android:windowBackground">@drawable/dialog_bg_dark</item>
+        <item name="android:buttonBarButtonStyle">@style/DialogButton.Dark</item>
+    </style>
+    <style name="DialogButton.Light" parent="android:Widget.Material.Light.Button.Borderless.Colored">
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textSize">15sp</item>
+    </style>
+    <style name="DialogButton.Dark" parent="android:Widget.Material.Button.Borderless.Colored">
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textSize">15sp</item>
     </style>
     <style name="Picker.Light" parent="android:Theme.Material.Light.Dialog">
         <item name="android:colorAccent">#FF2563EB</item>

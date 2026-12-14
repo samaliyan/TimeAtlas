@@ -21,7 +21,7 @@ final class MonthView extends View {
     static final int DOT_OCCASION = 1, DOT_FOREIGN = 2, DOT_EVENT = 4;
 
     private final Ui ui;
-    private final float dp;
+    private final float dp, fs;           // fs: the phone's text size (limited so the grid still fits)
     private final Paint big = new Paint(Paint.ANTI_ALIAS_FLAG), small = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint head = new Paint(Paint.ANTI_ALIAS_FLAG), headFa = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -40,16 +40,17 @@ final class MonthView extends View {
         super(c);
         this.ui = ui;
         dp = c.getResources().getDisplayMetrics().density;
+        fs = Math.max(1f, Math.min(c.getResources().getConfiguration().fontScale, 1.3f));
         big.setTextAlign(Paint.Align.CENTER);
-        big.setTextSize(18 * dp);
+        big.setTextSize(18 * dp * fs);
         big.setTypeface(Ui.REGULAR);
         small.setTextAlign(Paint.Align.CENTER);
-        small.setTextSize(10.5f * dp);
+        small.setTextSize(11 * dp * fs);
         head.setTextAlign(Paint.Align.CENTER);
-        head.setTextSize(12 * dp);
+        head.setTextSize(12 * dp * fs);
         head.setTypeface(Ui.MEDIUM);
         headFa.setTextAlign(Paint.Align.CENTER);
-        headFa.setTextSize(10.5f * dp);
+        headFa.setTextSize(12 * dp * fs);
         red = ui.dark ? 0xFFFF7A72 : 0xFFD93025;
         amber = ui.dark ? 0xFFF5B83D : 0xFFE08A00;
     }
@@ -87,11 +88,11 @@ final class MonthView extends View {
     }
 
     private float headH() {
-        return 40 * dp;
+        return 44 * dp * fs;
     }
 
     private float rowH() {
-        return 56 * dp;
+        return 56 * dp * fs;
     }
 
     @Override protected void onMeasure(int w, int h) {
@@ -105,8 +106,8 @@ final class MonthView extends View {
             int col = i == 6 ? red : ui.sub;
             head.setColor(col);
             headFa.setColor(col);
-            c.drawText(CalendarData.EN_WEEKDAYS[i], x, 16 * dp, head);
-            c.drawText(CalendarData.FA_WEEKDAYS[i], x, 33 * dp, headFa);
+            c.drawText(CalendarData.EN_WEEKDAYS[i], x, 16 * dp * fs, head);
+            c.drawText(CalendarData.FA_WEEKDAYS[i], x, 36 * dp * fs, headFa);
         }
         if (days == null) return;
         for (int i = 0; i < rows * 7; i++) {
@@ -129,10 +130,10 @@ final class MonthView extends View {
             big.setColor(isRed[i] ? red : ui.text);
             big.setAlpha(alpha);
             big.setTypeface(now ? Ui.MEDIUM : Ui.REGULAR);
-            c.drawText(primary[i], cx, cy - 1 * dp, big);
+            c.drawText(primary[i], cx, cy - 1 * dp * fs, big);
             small.setColor(isRed[i] ? red : ui.sub);
             small.setAlpha(alpha);
-            c.drawText(secondary[i], cx, cy + 14 * dp, small);
+            c.drawText(secondary[i], cx, cy + 14 * dp * fs, small);
             // dots
             int m = dots[i], n = Integer.bitCount(m);
             if (n > 0 && inMonth[i]) {

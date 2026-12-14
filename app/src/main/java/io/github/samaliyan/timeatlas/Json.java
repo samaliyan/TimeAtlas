@@ -83,12 +83,17 @@ final class Json {
         }
     }
 
+    private static final int MAX_DEPTH = 64;
+    private int depth;
+
     private Map<String, Object> object() {
+        if (++depth > MAX_DEPTH) throw error("nested too deep");
         Map<String, Object> m = new LinkedHashMap<>();
         i++;
         ws();
         if (peek() == '}') {
             i++;
+            depth--;
             return m;
         }
         while (true) {
@@ -101,17 +106,22 @@ final class Json {
             m.put(k, value());
             ws();
             char c = next();
-            if (c == '}') return m;
+            if (c == '}') {
+                depth--;
+                return m;
+            }
             if (c != ',') throw error("expected , or }");
         }
     }
 
     private List<Object> array() {
+        if (++depth > MAX_DEPTH) throw error("nested too deep");
         List<Object> l = new ArrayList<>();
         i++;
         ws();
         if (peek() == ']') {
             i++;
+            depth--;
             return l;
         }
         while (true) {
@@ -119,7 +129,10 @@ final class Json {
             l.add(value());
             ws();
             char c = next();
-            if (c == ']') return l;
+            if (c == ']') {
+                depth--;
+                return l;
+            }
             if (c != ',') throw error("expected , or ]");
         }
     }

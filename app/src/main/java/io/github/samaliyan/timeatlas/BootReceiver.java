@@ -13,13 +13,17 @@ public final class BootReceiver extends BroadcastReceiver {
                 && !Intent.ACTION_TIMEZONE_CHANGED.equals(a) && !Intent.ACTION_TIME_CHANGED.equals(a)) return;
         if (Intent.ACTION_TIMEZONE_CHANGED.equals(a) || Intent.ACTION_TIME_CHANGED.equals(a)) {
             // Another day may have begun: redraw the date-based widgets and plan the next midnight.
-            WidgetProvider.updateAll(c);
-            CityClockProvider.updateAll(c);
-            CalendarWidget.updateAll(c);
+            Background.run(this, () -> {
+                WidgetProvider.updateAll(c);
+                CityClockProvider.updateAll(c);
+                CalendarWidget.updateAll(c);
+            });
             return;
         }
-        Reminders.rescheduleAll(c);
-        WeatherJob.sync(c);
-        Reminders.scheduleNewDay(c);
+        Background.run(this, () -> {
+            Reminders.rescheduleAll(c);
+            WeatherJob.sync(c);
+            Reminders.scheduleNewDay(c);
+        });
     }
 }

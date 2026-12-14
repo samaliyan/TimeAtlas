@@ -147,7 +147,8 @@ public final class Planner {
 
     /**
      * If nobody shares working hours: the window that wakes the fewest people and, among those,
-     * has the most people at work. Null only without members.
+     * has the most people at work. Null when the range is shorter than half an hour; without members
+     * the whole range is returned.
      */
     public static Window bestCompromise(List<Member> members, long from, long to) {
         long step = 30 * 60_000L;

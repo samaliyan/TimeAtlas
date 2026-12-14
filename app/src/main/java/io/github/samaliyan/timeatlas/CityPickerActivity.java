@@ -135,15 +135,18 @@ public final class CityPickerActivity extends Activity {
     }
 
     private void add(City c) {
+        if (isFinishing()) return;                  // a second tap while the screen is closing
         if (added.contains(c.key())) {
             Toast.makeText(this, getString(R.string.already_added, c.name), Toast.LENGTH_SHORT).show();
             return;
         }
+        added.add(c.key());
         List<City> mine = store.cities();
         mine.add(c);
         store.setCities(mine);
         if (mine.size() == 1) store.setHome(c);
         WidgetProvider.updateAll(this);
+        CityClockProvider.updateAll(this);          // a city widget without a city shows the first one now
         Toast.makeText(this, getString(R.string.added, c.name), Toast.LENGTH_SHORT).show();
         finish();
     }

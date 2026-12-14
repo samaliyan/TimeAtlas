@@ -25,9 +25,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
           java-version: '17'
@@ -35,13 +34,15 @@ jobs:
       - name: Unit tests (time logic, city search, storage)
         run: bash tests/run_core.sh
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
         with:
           gradle-version: '8.9'
 
+      # Third-party actions are pinned to exact commits (a moved tag cannot reach the signing key).
+      # Only main is signed with the app key; other branches get a debug-signed test build.
       - name: Lint and build release APK
         env:
-          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+          SIGNING_PASSWORD: ${{ github.ref == 'refs/heads/main' && secrets.SIGNING_PASSWORD || '' }}
         run: |
           export BUILD_NUMBER=$((GITHUB_RUN_NUMBER + 100))
           echo "BUILD_NUMBER=$BUILD_NUMBER" >> "$GITHUB_ENV"
@@ -51,6 +52,7 @@ jobs:
           [ -z "${FAILED:-}" ]
 
       - name: Check signing secret (published APKs must use the app key)
+        if: github.ref == 'refs/heads/main'
         env:
           SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
         run: |
@@ -62,6 +64,7 @@ jobs:
             || { echo "::error::SIGNING_PASSWORD does not open signing/timeatlas.p12"; exit 1; }
 
       - name: Verify the APK is signed with the app key
+        if: github.ref == 'refs/heads/main'
         run: |
           BT=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n1)
           APK=app/build/outputs/apk/release/app-release.apk
@@ -71,7 +74,11 @@ jobs:
           cp "$APK" "$RUNNER_TEMP/TimeAtlas.apk"
           ls -l "$RUNNER_TEMP/TimeAtlas.apk"
 
-      - uses: actions/upload-artifact@v4
+      - name: Test build of a branch (debug key, not for publishing)
+        if: github.ref != 'refs/heads/main'
+        run: cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/TimeAtlas.apk"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: success() || failure()
         with:
           name: TimeAtlas-build

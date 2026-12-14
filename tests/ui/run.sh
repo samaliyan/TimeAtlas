@@ -244,7 +244,7 @@ expect "Severe weather"
 scroll_to "Holiday data"
 tap "Holiday data"
 shot 16c_holiday_data 1
-expect "Nager.Date button" "(?i)^nager"
+expect "website button" "^Open website$"
 back
 scroll_to "Widget cities and style"
 tap "Widget cities and style"

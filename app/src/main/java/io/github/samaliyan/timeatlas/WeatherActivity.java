@@ -276,12 +276,18 @@ public final class WeatherActivity extends Activity implements WeatherRepo.Liste
         return l;
     }
 
+    private int hourScrollX;
+
     private void addHours(Weather.Forecast f, long from) {
         List<Weather.Hour> hs = f.hoursFrom(from, 48);
         if (hs.isEmpty()) return;
         content.addView(section(R.string.weather_hours));
         HorizontalScrollView hsv = new HorizontalScrollView(this);
         hsv.setHorizontalScrollBarEnabled(false);
+        // A refresh rebuilds the screen: keep the strip where the user scrolled it.
+        final int keep = hourScrollX;
+        hsv.setOnScrollChangeListener((v, x, y, ox, oy) -> hourScrollX = x);
+        hsv.post(() -> hsv.scrollTo(keep, 0));
         hsv.setBackground(ui.round(ui.surface, 20));
         LinearLayout strip = new LinearLayout(this);
         strip.setPadding(ui.dp(6), ui.dp(12), ui.dp(6), ui.dp(12));

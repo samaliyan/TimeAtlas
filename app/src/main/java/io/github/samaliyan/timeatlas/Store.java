@@ -54,8 +54,12 @@ final class Store {
         return ok;
     }
 
+    /** Saves the list; a city can be in it only once. */
     void setCities(List<City> list) {
-        p.edit().putString(K_CITIES, CityCodec.encode(list)).apply();
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        List<City> unique = new ArrayList<>();
+        for (City c : list) if (seen.add(c.key())) unique.add(c);
+        p.edit().putString(K_CITIES, CityCodec.encode(unique)).apply();
     }
 
     private List<City> defaultCities() {
@@ -88,7 +92,7 @@ final class Store {
     // ------------------------------------------------------------------ display
 
     int timeFormat() {
-        return p.getInt(K_FMT, FMT_SYSTEM);
+        return clamp(p.getInt(K_FMT, FMT_SYSTEM), 0, 2, FMT_SYSTEM);
     }
 
     void setTimeFormat(int v) {
@@ -104,7 +108,7 @@ final class Store {
     }
 
     int theme() {
-        return p.getInt(K_THEME, THEME_SYSTEM);
+        return clamp(p.getInt(K_THEME, THEME_SYSTEM), 0, 2, THEME_SYSTEM);
     }
 
     void setTheme(int v) {
@@ -136,7 +140,7 @@ final class Store {
     }
 
     int widgetStyle() {
-        return p.getInt(K_W_STYLE, WSTYLE_AUTO);
+        return clamp(p.getInt(K_W_STYLE, WSTYLE_AUTO), 0, 3, WSTYLE_AUTO);
     }
 
     void setWidgetStyle(int v) {
@@ -156,8 +160,15 @@ final class Store {
     }
 
     /** °F, mph and inches. Default: only for phones set to the United States. */
+    /**
+     * °F, mph and inches when chosen; by default only when the home city is in a country that uses them
+     * (not because the phone is set to "English (United States)", common where people use metric).
+     */
     boolean imperial() {
-        return p.getBoolean(K_IMPERIAL, "US".equals(java.util.Locale.getDefault().getCountry()));
+        if (p.contains(K_IMPERIAL)) return p.getBoolean(K_IMPERIAL, false);
+        City h = home(cities());
+        String cc = h != null ? h.countryCode : java.util.Locale.getDefault().getCountry();
+        return "US".equals(cc) || "LR".equals(cc) || "MM".equals(cc);
     }
 
     void setImperial(boolean v) {
@@ -202,7 +213,7 @@ final class Store {
     }
 
     int jalali() {
-        return p.getInt("jalali", JALALI_IRAN);
+        return clamp(p.getInt("jalali", JALALI_IRAN), 0, 2, JALALI_IRAN);
     }
 
     void setJalali(int v) {
@@ -293,7 +304,7 @@ final class Store {
     }
 
     int cityWidgetStyle(int widgetId) {
-        return p.getInt("cws|" + widgetId, WSTYLE_AUTO);
+        return clamp(p.getInt("cws|" + widgetId, WSTYLE_AUTO), 0, 3, WSTYLE_AUTO);
     }
 
     /** {@code cityKey} null = the widget follows the home city. */
@@ -306,6 +317,14 @@ final class Store {
 
     void removeCityWidget(int widgetId) {
         p.edit().remove("cw|" + widgetId).remove("cws|" + widgetId).apply();
+    }
+
+    boolean mainTipClosed() {
+        return p.getBoolean("mainTip", false);
+    }
+
+    void closeMainTip() {
+        p.edit().putBoolean("mainTip", true).apply();
     }
 
     // ------------------------------------------------------------------ calendar
@@ -383,5 +402,10 @@ final class Store {
 
     static List<City> copy(List<City> l) {
         return l == null ? Collections.emptyList() : new ArrayList<>(l);
+    }
+
+    /** Stored choices are list positions: one from another version (e.g. restored from a backup) may not exist. */
+    private static int clamp(int v, int min, int max, int fallback) {
+        return v < min || v > max ? fallback : v;
     }
 }
