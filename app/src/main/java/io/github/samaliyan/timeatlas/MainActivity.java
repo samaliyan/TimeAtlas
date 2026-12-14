@@ -72,6 +72,7 @@ public final class MainActivity extends Activity {
     private TextView nowBtn, doneBtn;
     private ImageButton addBtn, menuBtn, shareBtn, bellBtn, calBtn;
     private LinearLayout undoBar;
+    private View tipView;
     private TextView undoText, undoBtn;
     private long stoppedAt = -1;           // when the app went to the background (to come back to "Now")
     private TimeRulerView ruler;
@@ -533,10 +534,12 @@ public final class MainActivity extends Activity {
     private void rebuildRows() {
         list.removeAllViews();
         rows.clear();
-        if (!cities.isEmpty() && !editMode && !store.mainTipClosed()) {
+        tipView = null;
+        if (!cities.isEmpty() && !store.mainTipClosed()) {
             LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             tlp.setMargins(ui.dp(14), ui.dp(5), ui.dp(14), ui.dp(5));
-            list.addView(buildTip(), tlp);
+            tipView = buildTip();
+            list.addView(tipView, tlp);
         }
         for (City c : cities) {
             Row r = new Row(c);
@@ -959,6 +962,7 @@ public final class MainActivity extends Activity {
 
     private void applyEditMode() {
         for (Row r : rows) r.setEditing(editMode);
+        if (tipView != null) tipView.setVisibility(editMode ? View.GONE : View.VISIBLE);
         refresh();
         addBtn.setVisibility(editMode ? View.GONE : View.VISIBLE);
         calBtn.setVisibility(editMode ? View.GONE : View.VISIBLE);

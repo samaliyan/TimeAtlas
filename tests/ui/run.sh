@@ -52,6 +52,7 @@ shot 01_main_first_start
 expect "Tehran"; expect "London"; expect "New York"; expect "Melbourne"
 expect "Now in Tehran" "^Now in Tehran"
 expect "Persian date on Tehran" "$JALALI"
+expect "first-use tip" "^Tap a city to set a time"
 
 # 1b. Weather: loads from the 5 sources, shows on every row, opens the forecast
 for i in $(seq 1 40); do [ -n "$(nfind "temperature" '^-?[0-9]+°$')" ] && break; sleep 2; done   # emulator network can be slow at first
@@ -135,6 +136,11 @@ if [ -n "$H" ]; then set -- $H; adb shell input swipe $1 $2 $1 $(( $2 + 450 )) 1
 shot 14_reordered 1.5
 tap "Remove Tokyo"
 shot 15_tokyo_removed
+expect_not "Tokyo"
+expect "undo bar" "^Tokyo removed$"
+tap "Undo"
+expect "Tokyo is back after Undo" "^Tokyo$"
+tap "Remove Tokyo"
 expect_not "Tokyo"
 tap "Done"
 
