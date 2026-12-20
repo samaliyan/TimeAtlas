@@ -77,6 +77,7 @@ public final class CalendarActivity extends Activity {
         cities = store.cities();
         greg = store.calGregorian();
         Week.use(store.calWeekStart());
+        if (saved == null) store.calPhoneHintOpened();       // not again after a rotation
         selected = today();
         String d = getIntent().getStringExtra(EXTRA_DATE);
         if (saved != null) {
@@ -797,7 +798,8 @@ public final class CalendarActivity extends Activity {
         card.addView(show);
         ImageButton close = ui.iconButton(Icons.Kind.CLOSE, ui.sub, getString(R.string.close));
         close.setOnClickListener(v -> {
-            store.closeCalPhoneHint();
+            store.setCalPhoneHintClosed(true);
+            Toast.makeText(this, R.string.phone_events_hint_closed, Toast.LENGTH_LONG).show();
             render();
         });
         card.addView(close, new LinearLayout.LayoutParams(ui.dp(44), ui.dp(44)));
@@ -841,6 +843,9 @@ public final class CalendarActivity extends Activity {
         menu.add(0, 2, 1, R.string.international_days).setCheckable(true).setChecked(store.calWorld());
         menu.add(0, 3, 2, R.string.ancient_festivals).setCheckable(true).setChecked(store.calAncient());
         menu.add(0, 4, 3, R.string.phone_events).setCheckable(true).setChecked(store.calPhone() && CalendarData.canReadEvents(this));
+        if (!store.calPhone()) {
+            menu.add(0, 6, 4, R.string.phone_events_tip).setCheckable(true).setChecked(!store.calPhoneHintClosed());
+        }
         final List<City> countries = CalendarData.countries(cities);
         Set<String> hidden = store.calHiddenCountries();
         for (int i = 0; i < countries.size(); i++) {
@@ -860,6 +865,11 @@ public final class CalendarActivity extends Activity {
                 store.setCalAncient(!store.calAncient());
             } else if (id == 5) {
                 return false;                      // opens the list of days
+            } else if (id == 6) {
+                store.setCalPhoneHintClosed(!store.calPhoneHintClosed());
+                render();
+                if (!store.calPhoneHintClosed()) scroll.scrollTo(0, 0);
+                return true;
             } else if (id >= 50 && id < 53) {
                 store.setCalWeekStart(starts[id - 50]);
                 Week.use(starts[id - 50]);

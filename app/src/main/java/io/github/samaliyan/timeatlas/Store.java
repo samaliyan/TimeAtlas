@@ -372,12 +372,23 @@ final class Store {
         p.edit().putBoolean("calPhone", v).apply();
     }
 
+    /**
+     * The calendar's "show your phone's events" tip: shown the first time the calendar opens, then hidden by
+     * itself (or with its close button); the ⋮ menu brings it back until it is closed again.
+     */
     boolean calPhoneHintClosed() {
         return p.getBoolean("calPhoneHint", false);
     }
 
-    void closeCalPhoneHint() {
-        p.edit().putBoolean("calPhoneHint", true).apply();
+    void setCalPhoneHintClosed(boolean closed) {
+        p.edit().putBoolean("calPhoneHint", closed).putBoolean("calPhoneHintPinned", !closed).apply();
+    }
+
+    /** Called when the calendar opens: the tip seen once without the user asking for it goes away. */
+    void calPhoneHintOpened() {
+        if (p.getBoolean("calPhoneHint", false) || p.getBoolean("calPhoneHintPinned", false)) return;
+        if (p.getBoolean("calPhoneHintSeen", false)) p.edit().putBoolean("calPhoneHint", true).apply();
+        else p.edit().putBoolean("calPhoneHintSeen", true).apply();
     }
 
     /** Countries whose holidays the calendar hides (all shown by default). */

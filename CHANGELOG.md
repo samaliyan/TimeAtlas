@@ -3,6 +3,7 @@
 ## 1.6 — 2026-12-20
 
 - Calendar: a date ruler at the bottom, like the time ruler on the main screen. Drag or fling the days left or right and see the Persian, Gregorian and Hijri date, the weekday and how far it is from today (“In 400 days · 1 year, 1 month, 4 days”) at once, with no numbers to type. The calendar follows the ruler; tap a day on the ruler to jump to it, tap the dates to type an exact date, “Today” comes back. Fridays and holidays are red on the ruler, today has a dot.
+- Calendar: the tip about showing your phone's events appears the first time only (or until you close it); ⋮ → "Tip about my calendar events" brings it back.
 
 ## 1.5 — 2026-12-14
 

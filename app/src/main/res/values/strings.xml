@@ -275,6 +275,8 @@
     <string name="international_days">International days</string>
     <string name="ancient_festivals">Ancient Iranian festivals</string>
     <string name="phone_events">My calendar events</string>
+    <string name="phone_events_tip">Tip about my calendar events</string>
+    <string name="phone_events_hint_closed">Tip hidden. ⋮ → Tip about my calendar events brings it back.</string>
     <string name="holidays_in">Holidays in %1$s</string>
     <string name="calendar_widget_name">Calendar</string>
     <string name="calendar_widget_add">Add a calendar widget</string>
