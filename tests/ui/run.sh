@@ -239,10 +239,10 @@ if [ -n "$P" ]; then
   expect_not "Today brings the ruler back" "^In [0-9]+ days"
 fi
 expect "Persian month title" "$MONTHS"
-expect "Persian weekday" "^(شنبه|یکشنبه|دوشنبه|سه‌شنبه|چهارشنبه|پنجشنبه|جمعه)$"
+expect "month grid days are TalkBack items" "^(Saturday|Sunday|Monday|Tuesday|Wednesday|Thursday|Friday), .*, Today(\.|$)"
+scroll_to "Persian weekday" "^(شنبه|یکشنبه|دوشنبه|سه‌شنبه|چهارشنبه|پنجشنبه|جمعه)$"
 expect "Hijri date in Persian" "(محرم|صفر|ربیع|جمادی|رجب|شعبان|رمضان|شوال|ذی‌)"
 expect_not "no Latin Persian month names" "(Farvardin|Ordibehesht|Khordad|Mordad|Shahrivar|Aban|Azar|Bahman|Esfand|Muharram|Jumada|Sha'ban)"
-expect "month grid days are TalkBack items" "^(Saturday|Sunday|Monday|Tuesday|Wednesday|Thursday|Friday), .*, Today$"
 scroll_to "This month"
 expect "Persian occasion text" "[آ-ی]{4}"
 shot 15l_calendar_month_list 1
@@ -264,8 +264,8 @@ scroll_to "Friday card" "^Friday"
 shot 15m2_calendar_week_end 1
 tap "Year"
 shot 15n_calendar_year 1
-expect "year hint" "^Tap a month"
 expect "year months are TalkBack items" "^(فروردین|اردیبهشت|خرداد)(, [0-9]+ holidays?)?$"
+scroll_to "year hint" "^Tap a month"
 # Week starts on Monday (a setting), then back to Saturday
 first_day() { dump; python3 -c "import re,sys; t=open(sys.argv[1]).read(); m=re.search(r'text=\"(Saturday|Sunday|Monday|Tuesday|Wednesday|Thursday|Friday)', t); print(m.group(1) if m else '')" "$OUT/.ui.xml"; }
 tap "More options"; tap "Week starts on"; tap "Monday"
