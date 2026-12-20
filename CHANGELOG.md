@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8 — 2026-12-20
+
+- Calendar, year view: the month on the ruler is filled and framed in the year grid, so you see at once where it is; it moves with the ruler, not only when it stops.
+- The calendar follows the date ruler while it moves, also across months and weeks and during a fling.
+
 ## 1.7 — 2026-12-20
 
 - Calendar, months: in the Year view the ruler at the bottom moves by month. Drag it to March and see the same days in Persian (۱۰ اسفند ۱۴۰۵ – ۱۱ فروردین ۱۴۰۶) and the Hijri months; in Persian months the other way round (اسفند: 20 Feb – 20 Mar 2027). Every month of the year grid also shows the other calendar's months under its name.

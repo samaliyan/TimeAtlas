@@ -29,7 +29,8 @@ final class YearView extends View {
     private String[] names, others;
     private LocalDate[] firsts;
     private int[] lengths;
-    private int currentMonth = -1;
+    private int currentMonth = -1, selectedMonth = -1;
+    private final Paint frame = new Paint(Paint.ANTI_ALIAS_FLAG);
     private Occasions occ;
     private LocalDate today;
     private Listener listener;
@@ -64,7 +65,7 @@ final class YearView extends View {
             }
 
             @Override public boolean selected(int m) {
-                return m == currentMonth;
+                return m == selectedMonth;
             }
 
             @Override public boolean click(int m) {
@@ -99,7 +100,7 @@ final class YearView extends View {
     private boolean persian;
 
     /** {@code persian}: Persian months (names right-aligned, Persian digits). */
-    void setData(String[] names, LocalDate[] firsts, int[] lengths, int current, Occasions occ, LocalDate today, boolean persian) {
+    void setData(String[] names, LocalDate[] firsts, int[] lengths, int current, int selected, Occasions occ, LocalDate today, boolean persian) {
         this.persian = persian;
         this.names = names;
         this.firsts = firsts;
@@ -110,9 +111,18 @@ final class YearView extends View {
         }
         this.lengths = lengths;
         this.currentMonth = current;
+        this.selectedMonth = selected;
         this.occ = occ;
         this.today = today;
         requestLayout();
+        invalidate();
+        a11y.invalidate();
+    }
+
+    /** The chosen month (0–11), or -1: its block is filled and framed, so the ruler's month is easy to find. */
+    void setSelected(int m) {
+        if (m == selectedMonth) return;
+        selectedMonth = m;
         invalidate();
         a11y.invalidate();
     }
@@ -133,11 +143,15 @@ final class YearView extends View {
         float bw = getWidth() / 3f, bh = blockH(), cell = (bw - 8 * dp) / 7f, rowH = cell * 0.95f;
         for (int m = 0; m < 12; m++) {
             float x0 = (m % 3) * bw + 4 * dp, y0 = (m / 3) * bh;
-            if (m == currentMonth) {
+            if (m == selectedMonth) {
                 fill.setColor(ui.accentSoft);
                 c.drawRoundRect(x0 - 2 * dp, y0 + 2 * dp, x0 + bw - 6 * dp, y0 + bh - 4 * dp, 12 * dp, 12 * dp, fill);
+                frame.setStyle(Paint.Style.STROKE);
+                frame.setStrokeWidth(2 * dp);
+                frame.setColor(ui.accent);
+                c.drawRoundRect(x0 - 1 * dp, y0 + 3 * dp, x0 + bw - 7 * dp, y0 + bh - 5 * dp, 11 * dp, 11 * dp, frame);
             }
-            title.setColor(m == currentMonth ? ui.accent : ui.text);
+            title.setColor(m == selectedMonth || m == currentMonth ? ui.accent : ui.text);
             head.setColor(ui.sub);
             if (persian) {
                 title.setTextAlign(Paint.Align.RIGHT);

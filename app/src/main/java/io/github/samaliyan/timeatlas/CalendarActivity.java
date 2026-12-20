@@ -55,6 +55,8 @@ public final class CalendarActivity extends Activity {
     private MonthView monthView;
     private LinearLayout dayCardSlot;
     private DateRulerView dateRuler;
+    private YearView yearView;        // the year on screen (year view only)
+    private int yearShown;
     private TextView rulerFrom, rulerMain, rulerOther;
     private GestureDetector swipe;
     private int red, amber;
@@ -333,12 +335,18 @@ public final class CalendarActivity extends Activity {
     private void onRuler(LocalDate d, boolean settled) {
         showRulerDate(d);
         if (dateRuler.isMonths()) {
-            // Year view: the month moves; the year on screen changes when the ruler stops.
-            if (!settled) return;
+            // Year view: the chosen month is marked in the grid while the ruler moves; another year is drawn as
+            // soon as the ruler reaches it.
             LocalDate target = sameDay(d, selected);
             if (target.equals(selected)) return;
-            selected = target;
-            render();
+            int idx = Calendars.monthIndex(target, greg);
+            if (view == VIEW_YEAR && yearView != null && Math.floorDiv(idx, 12) == yearShown) {
+                selected = target;
+                yearView.setSelected(Math.floorMod(idx, 12));
+            } else if (settled || liveOk()) {
+                selected = target;
+                render();
+            }
             return;
         }
         boolean sameMonth = view == VIEW_MONTH && monthStart(d).equals(monthStart(selected));
@@ -352,10 +360,20 @@ public final class CalendarActivity extends Activity {
             }
         } else if (sameMonth) {
             selectInMonth(d);
-        } else if (view == VIEW_MONTH && !dateRuler.isFlinging()) {
-            selected = d;                       // a slow drag into the next month shows it right away
+        } else if (liveOk()) {
+            selected = d;                       // the calendar moves with the ruler, also into the next month or week
             render();
         }
+    }
+
+    private long lastLive;
+
+    /** While the ruler flies, the calendar is redrawn at most every 120 ms (the last stop always is). */
+    private boolean liveOk() {
+        long now = android.os.SystemClock.uptimeMillis();
+        if (dateRuler.isFlinging() && now - lastLive < 120) return false;
+        lastLive = now;
+        return true;
     }
 
     /** The first day {@code first} of a month, moved to the day of the month of {@code like} where it exists. */
@@ -607,7 +625,10 @@ public final class CalendarActivity extends Activity {
             }
         }
         YearView yv = new YearView(this, ui);
-        yv.setData(names, firsts, lengths, current, occ, today, !greg);
+        yearView = yv;
+        yearShown = greg ? selected.getYear() : Calendars.toJalali(selected)[0];
+        int sel = greg ? selected.getMonthValue() - 1 : Calendars.toJalali(selected)[1] - 1;
+        yv.setData(names, firsts, lengths, current, sel, occ, today, !greg);
         yv.setListener(new YearView.Listener() {
             @Override public void onMonth(int m) {
                 LocalDate f = firsts[m];
