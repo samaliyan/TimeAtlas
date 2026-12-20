@@ -98,6 +98,9 @@ public final class MainActivity extends Activity {
         uiDark = ui.dark;
         h24 = store.use24h();
         ui.applyWindow(this);
+        if (getResources().getConfiguration().orientation != android.content.res.Configuration.ORIENTATION_LANDSCAPE) {
+            getWindow().setNavigationBarColor(ui.panel);       // continues the time panel at the bottom
+        }
         if (saved != null) {
             customMs = saved.getLong(S_CUSTOM, -1);
             anchorKey = saved.getString(S_ANCHOR);
@@ -375,7 +378,7 @@ public final class MainActivity extends Activity {
         LinearLayout p = new LinearLayout(this);
         p.setOrientation(LinearLayout.VERTICAL);
         android.graphics.drawable.GradientDrawable bgd = new android.graphics.drawable.GradientDrawable();
-        bgd.setColor(ui.surface);
+        bgd.setColor(ui.panel);
         float r = ui.dp(28);
         bgd.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
         p.setBackground(bgd);
@@ -420,7 +423,7 @@ public final class MainActivity extends Activity {
         p.addView(mid);
 
         ruler = new TimeRulerView(this);
-        ruler.setColors(ui.text, ui.sub, ui.line, ui.accent, ui.surface);
+        ruler.setColors(ui.text, ui.sub, ui.dark ? ui.edge : 0xFFD5DCE6, ui.accent, ui.panel);
         ruler.setListener((ms, settled) -> {
             customMs = ms;
             refresh();

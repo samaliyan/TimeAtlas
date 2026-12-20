@@ -9,7 +9,10 @@ import android.view.View;
 
 import java.time.LocalDate;
 
-/** Twelve small months of a Persian or Gregorian year; Fridays and Iran's holidays red; tap a month to open it. */
+/**
+ * Twelve small months of a Persian or Gregorian year; under each name the other calendar's months it covers
+ * ("Mar – Apr" under فروردین, "اسفند – فروردین" under March). Fridays and Iran's holidays red; tap a month to open it.
+ */
 final class YearView extends View {
     interface Listener {
         void onMonth(int index);
@@ -22,7 +25,8 @@ final class YearView extends View {
     private final Paint title = new Paint(Paint.ANTI_ALIAS_FLAG), num = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint head = new Paint(Paint.ANTI_ALIAS_FLAG), fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final int red;
-    private String[] names;
+    private static final float OTHER = 13;     // height of the other calendar's months line (dp)
+    private String[] names, others;
     private LocalDate[] firsts;
     private int[] lengths;
     private int currentMonth = -1;
@@ -56,7 +60,7 @@ final class YearView extends View {
             @Override public CharSequence label(int m) {
                 int holidays = 0;
                 for (int d = 0; d < lengths[m]; d++) if (occ.isIranHoliday(firsts[m].plusDays(d))) holidays++;
-                return names[m] + (holidays > 0 ? ", " + c.getResources().getQuantityString(R.plurals.holidays_count, holidays, holidays) : "");
+                return names[m] + ", " + others[m] + (holidays > 0 ? ", " + c.getResources().getQuantityString(R.plurals.holidays_count, holidays, holidays) : "");
             }
 
             @Override public boolean selected(int m) {
@@ -99,6 +103,11 @@ final class YearView extends View {
         this.persian = persian;
         this.names = names;
         this.firsts = firsts;
+        others = new String[12];
+        for (int m = 0; m < 12; m++) {
+            others[m] = Calendars.monthOtherShort(Calendars.monthIndex(firsts[m], !persian), !persian)
+                    .replace("\u2067", "").replace("\u2069", "");
+        }
         this.lengths = lengths;
         this.currentMonth = current;
         this.occ = occ;
@@ -110,13 +119,13 @@ final class YearView extends View {
 
     private float blockH() {
         float cell = (getWidth() / 3f - 8 * dp) / 7f;
-        return 26 * dp * fs + 14 * dp * fs + 6 * cell * 0.95f + 12 * dp;
+        return 26 * dp * fs + OTHER * dp * fs + 14 * dp * fs + 6 * cell * 0.95f + 12 * dp;
     }
 
     @Override protected void onMeasure(int w, int h) {
         int width = MeasureSpec.getSize(w);
         float cell = (width / 3f - 8 * dp) / 7f;
-        setMeasuredDimension(width, (int) (4 * (26 * dp * fs + 14 * dp * fs + 6 * cell * 0.95f + 12 * dp)));
+        setMeasuredDimension(width, (int) (4 * (26 * dp * fs + OTHER * dp * fs + 14 * dp * fs + 6 * cell * 0.95f + 12 * dp)));
     }
 
     @Override protected void onDraw(Canvas c) {
@@ -129,13 +138,20 @@ final class YearView extends View {
                 c.drawRoundRect(x0 - 2 * dp, y0 + 2 * dp, x0 + bw - 6 * dp, y0 + bh - 4 * dp, 12 * dp, 12 * dp, fill);
             }
             title.setColor(m == currentMonth ? ui.accent : ui.text);
+            head.setColor(ui.sub);
             if (persian) {
                 title.setTextAlign(Paint.Align.RIGHT);
                 c.drawText(names[m], x0 + cell * 7 - 4 * dp, y0 + 20 * dp * fs, title);
+                head.setTextAlign(Paint.Align.RIGHT);
+                c.drawText(others[m], x0 + cell * 7 - 4 * dp, y0 + 33 * dp * fs, head);
             } else {
                 title.setTextAlign(Paint.Align.LEFT);
                 c.drawText(names[m], x0 + 4 * dp, y0 + 20 * dp * fs, title);
+                head.setTextAlign(Paint.Align.LEFT);
+                c.drawText(others[m], x0 + 4 * dp, y0 + 33 * dp * fs, head);
             }
+            head.setTextAlign(Paint.Align.CENTER);
+            y0 += OTHER * dp * fs;
             for (int i = 0; i < 7; i++) {
                 java.time.DayOfWeek wd = Week.dayAt(i);
                 head.setColor(wd == java.time.DayOfWeek.FRIDAY ? red : ui.sub);

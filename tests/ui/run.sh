@@ -264,7 +264,17 @@ scroll_to "Friday card" "^Friday"
 shot 15m2_calendar_week_end 1
 tap "Year"
 shot 15n_calendar_year 1
-expect "year months are TalkBack items" "^(فروردین|اردیبهشت|خرداد)(, [0-9]+ holidays?)?$"
+expect "year months are TalkBack items" "^(فروردین|اردیبهشت|خرداد), [A-Z][a-z]{2}( – [A-Z][a-z]{2})?(, [0-9]+ holidays?)?$"
+expect "month ruler in year view" "^Month ruler, "
+P=$(nfind "month ruler" "^Month ruler, ")
+if [ -n "$P" ]; then
+  set -- $P
+  adb shell input swipe 700 $2 400 $2 600          # a few months later
+  sleep 1
+  expect "month ruler moved" "^(Next month|In [0-9]+ months)$"
+  shot 15n3_month_ruler 1
+  tap "Today"
+fi
 scroll_to "year hint" "^Tap a month"
 # Week starts on Monday (a setting), then back to Saturday
 first_day() { dump; python3 -c "import re,sys; t=open(sys.argv[1]).read(); m=re.search(r'text=\"(Saturday|Sunday|Monday|Tuesday|Wednesday|Thursday|Friday)', t); print(m.group(1) if m else '')" "$OUT/.ui.xml"; }
