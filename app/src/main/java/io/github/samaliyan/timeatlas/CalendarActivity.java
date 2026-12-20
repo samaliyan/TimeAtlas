@@ -72,6 +72,7 @@ public final class CalendarActivity extends Activity {
         store = new Store(this);
         ui = Ui.of(this);
         ui.applyWindow(this);
+        getWindow().setNavigationBarColor(ui.panel);           // continues the ruler panel
         h24 = store.use24h();
         occ = CalendarData.occasions(this);
         cities = store.cities();
@@ -187,6 +188,18 @@ public final class CalendarActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(ui.bg);
 
+        // Header (bar, tabs, title) on the surface colour with rounded lower corners; the content sits on the
+        // slightly darker background, cards have a hairline edge and the ruler panel a faint blue tint.
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.VERTICAL);
+        android.graphics.drawable.GradientDrawable hbg = new android.graphics.drawable.GradientDrawable();
+        hbg.setColor(ui.surface);
+        float hr = ui.dp(24);
+        hbg.setCornerRadii(new float[]{0, 0, 0, 0, hr, hr, hr, hr});
+        header.setBackground(hbg);
+        header.setElevation(ui.dp(2));
+        header.setPadding(0, 0, 0, ui.dp(4));
+        root.addView(header);
         LinearLayout bar = new LinearLayout(this);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(ui.dp(4), ui.dp(8), ui.dp(4), ui.dp(4));
@@ -213,7 +226,7 @@ public final class CalendarActivity extends Activity {
         ImageButton more = ui.iconButton(Icons.Kind.MORE, ui.text, getString(R.string.more_options));
         more.setOnClickListener(this::options);
         bar.addView(more, new LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)));
-        root.addView(bar);
+        header.addView(bar);
 
         // Week / Month / Year
         tabs = new LinearLayout(this);
@@ -231,7 +244,7 @@ public final class CalendarActivity extends Activity {
             if (i > 0) lp.leftMargin = ui.dp(8);
             tabs.addView(b, lp);
         }
-        root.addView(tabs);
+        header.addView(tabs);
 
         // ‹ title ›
         LinearLayout nav = new LinearLayout(this);
@@ -256,12 +269,12 @@ public final class CalendarActivity extends Activity {
         nav.addView(prev, new LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)));
         nav.addView(mid, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         nav.addView(next, new LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)));
-        root.addView(nav);
+        header.addView(nav);
 
         scroll = new ScrollView(this);
         content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(ui.dp(12), ui.dp(4), ui.dp(12), ui.dp(24));
+        content.setPadding(ui.dp(12), ui.dp(12), ui.dp(12), ui.dp(24));
         scroll.addView(content);
         root.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         root.addView(rulerPanel());
@@ -278,7 +291,7 @@ public final class CalendarActivity extends Activity {
         LinearLayout p = new LinearLayout(this);
         p.setOrientation(LinearLayout.VERTICAL);
         android.graphics.drawable.GradientDrawable bgd = new android.graphics.drawable.GradientDrawable();
-        bgd.setColor(ui.surface);
+        bgd.setColor(ui.panel);
         float r = ui.dp(28);
         bgd.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
         p.setBackground(bgd);
@@ -305,9 +318,10 @@ public final class CalendarActivity extends Activity {
         p.addView(text);
 
         dateRuler = new DateRulerView(this);
-        dateRuler.setColors(ui.text, ui.sub, ui.line, ui.accent, ui.accentSoft, red, ui.surface);
+        dateRuler.setColors(ui.text, ui.sub, ui.dark ? ui.edge : 0xFFD5DCE6, ui.accent, ui.panelMark, red, ui.panel);
         dateRuler.setRed(d -> CalendarData.red(occ, d));
         dateRuler.setGregorian(greg);
+        dateRuler.setMonths(view == VIEW_YEAR);
         dateRuler.setDate(selected);
         dateRuler.setListener(this::onRuler);
         p.addView(dateRuler, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(DateRulerView.HEIGHT_DP)));
@@ -318,6 +332,15 @@ public final class CalendarActivity extends Activity {
     /** The ruler moved to a day: the panel follows at once, the calendar when it is cheap or the ruler stops. */
     private void onRuler(LocalDate d, boolean settled) {
         showRulerDate(d);
+        if (dateRuler.isMonths()) {
+            // Year view: the month moves; the year on screen changes when the ruler stops.
+            if (!settled) return;
+            LocalDate target = sameDay(d, selected);
+            if (target.equals(selected)) return;
+            selected = target;
+            render();
+            return;
+        }
         boolean sameMonth = view == VIEW_MONTH && monthStart(d).equals(monthStart(selected));
         if (settled) {
             if (d.equals(selected)) return;
@@ -335,8 +358,27 @@ public final class CalendarActivity extends Activity {
         }
     }
 
+    /** The first day {@code first} of a month, moved to the day of the month of {@code like} where it exists. */
+    private LocalDate sameDay(LocalDate first, LocalDate like) {
+        int day = greg ? like.getDayOfMonth() : Calendars.toJalali(like)[2];
+        return first.plusDays(Math.min(day, monthLength(first)) - 1);
+    }
+
     private void showRulerDate(LocalDate d) {
         if (rulerMain == null) return;
+        if (dateRuler != null && dateRuler.isMonths()) {
+            // Year view: a whole month and the same days in the other calendars.
+            int idx = Calendars.monthIndex(d, greg);
+            int[] j = Calendars.toJalali(d);
+            String name = greg ? d.getMonth().getDisplayName(TextStyle.FULL, Locale.ENGLISH) + " " + d.getYear() : Calendars.jalaliMonth(j[0], j[1]);
+            String others = Calendars.monthInOthers(idx, greg);
+            boolean wideM = rulerOther.getParent() == null;
+            rulerMain.setText(wideM ? name + "  ·  " + others : name);
+            rulerMain.setTextColor(ui.text);
+            rulerOther.setText(others);
+            rulerFrom.setText(Calendars.monthsFromNow(idx - Calendars.monthIndex(today(), greg)));
+            return;
+        }
         String[] lab = CalendarData.labels(d);
         // "In 400 days" next to the date; "1 year, 1 month, 4 days" after the other calendars.
         String[] from = Calendars.fromToday(today(), d).split("  ·  ", 2);
@@ -406,6 +448,7 @@ public final class CalendarActivity extends Activity {
         content.removeAllViews();
         if (dateRuler != null) {
             dateRuler.setGregorian(greg);
+            dateRuler.setMonths(view == VIEW_YEAR);
             dateRuler.setDate(selected);
             if (!dateRuler.isBusy()) showRulerDate(selected);
         }
@@ -1066,7 +1109,7 @@ public final class CalendarActivity extends Activity {
     private LinearLayout card() {
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
-        c.setBackground(ui.round(ui.surface, 20));
+        c.setBackground(ui.card(20));
         return c;
     }
 

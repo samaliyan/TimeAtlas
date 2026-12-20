@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7 — 2026-12-20
+
+- Calendar, months: in the Year view the ruler at the bottom moves by month. Drag it to March and see the same days in Persian (۱۰ اسفند ۱۴۰۵ – ۱۱ فروردین ۱۴۰۶) and the Hijri months; in Persian months the other way round (اسفند: 20 Feb – 20 Mar 2027). Every month of the year grid also shows the other calendar's months under its name.
+- The parts of the screen are easier to tell apart: the calendar's header is a separate surface, cards have a fine edge, and the ruler panels (calendar and main screen) have a faint blue tint, in light and dark.
+
 ## 1.6 — 2026-12-20
 
 - Calendar: a date ruler at the bottom, like the time ruler on the main screen. Drag or fling the days left or right and see the Persian, Gregorian and Hijri date, the weekday and how far it is from today (“In 400 days · 1 year, 1 month, 4 days”) at once, with no numbers to type. The calendar follows the ruler; tap a day on the ruler to jump to it, tap the dates to type an exact date, “Today” comes back. Fridays and holidays are red on the ruler, today has a dot.

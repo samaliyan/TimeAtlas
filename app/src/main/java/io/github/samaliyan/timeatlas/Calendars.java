@@ -380,4 +380,72 @@ public final class Calendars {
         if (b.length() > 0) b.append(", ");
         b.append(n).append(' ').append(name).append(n == 1 ? "" : "s");
     }
+
+    // ------------------------------------------------------------------ months (the ruler in year view)
+
+    /** A month as one number: year × 12 + month − 1, in the Gregorian or the Persian calendar. */
+    static int monthIndex(LocalDate d, boolean greg) {
+        if (greg) return d.getYear() * 12 + d.getMonthValue() - 1;
+        int[] j = toJalali(d);
+        return j[0] * 12 + j[1] - 1;
+    }
+
+    /** First day of a month given by {@link #monthIndex}. */
+    static LocalDate monthFirst(int index, boolean greg) {
+        int y = Math.floorDiv(index, 12), m = Math.floorMod(index, 12) + 1;
+        return greg ? LocalDate.of(y, m, 1) : fromJalali(y, m, 1);
+    }
+
+    /** Last day of a month given by {@link #monthIndex}. */
+    static LocalDate monthLast(int index, boolean greg) {
+        return monthFirst(index + 1, greg).minusDays(1);
+    }
+
+    /**
+     * The same days in the other calendar: for a Gregorian month "۱۰ اسفند ۱۴۰۵ – ۱۱ فروردین ۱۴۰۶", for a Persian
+     * month "20 Feb – 20 Mar 2027"; then the Hijri months: "رمضان – شوال ۱۴۴۸".
+     */
+    static String monthInOthers(int index, boolean greg) {
+        LocalDate a = monthFirst(index, greg), b = monthLast(index, greg);
+        String other;
+        if (greg) {
+            int[] x = toJalali(a), y = toJalali(b);
+            String from = fa(x[2]) + " " + JALALI_MONTHS[x[1] - 1] + (x[0] != y[0] ? " " + fa(x[0]) : "");
+            other = rtl(from + " – " + fa(y[2]) + " " + JALALI_MONTHS[y[1] - 1] + " " + fa(y[0]));
+        } else {
+            java.time.format.TextStyle t = java.time.format.TextStyle.SHORT;
+            String from = a.getDayOfMonth() + " " + a.getMonth().getDisplayName(t, java.util.Locale.ENGLISH) + (a.getYear() != b.getYear() ? " " + a.getYear() : "");
+            other = from + " – " + b.getDayOfMonth() + " " + b.getMonth().getDisplayName(t, java.util.Locale.ENGLISH) + " " + b.getYear();
+        }
+        int[] h1 = toHijri(a), h2 = toHijri(b);
+        return other + "  ·  " + rtl(faSpan(HIJRI_MONTHS[h1[1] - 1], h1[0], HIJRI_MONTHS[h2[1] - 1], h2[0]));
+    }
+
+    /** Short names of the other calendar's months a month touches: "اسفند – فروردین" or "Feb – Mar". */
+    static String monthOtherShort(int index, boolean greg) {
+        LocalDate a = monthFirst(index, greg), b = monthLast(index, greg);
+        if (greg) {
+            String m1 = JALALI_MONTHS[toJalali(a)[1] - 1], m2 = JALALI_MONTHS[toJalali(b)[1] - 1];
+            return rtl(m1.equals(m2) ? m1 : m1 + " – " + m2);
+        }
+        java.time.format.TextStyle t = java.time.format.TextStyle.SHORT;
+        String m1 = a.getMonth().getDisplayName(t, java.util.Locale.ENGLISH), m2 = b.getMonth().getDisplayName(t, java.util.Locale.ENGLISH);
+        return m1.equals(m2) ? m1 : m1 + " – " + m2;
+    }
+
+    /** "This month", "Next month", "Last month", "In 3 months", "3 months ago" (with years from 12 months on). */
+    static String monthsFromNow(int diff) {
+        if (diff == 0) return "This month";
+        if (diff == 1) return "Next month";
+        if (diff == -1) return "Last month";
+        int a = Math.abs(diff);
+        String s = a + " months";
+        if (a >= 12) {
+            StringBuilder b = new StringBuilder();
+            unit(b, a / 12, "year");
+            unit(b, a % 12, "month");
+            s = b.toString();
+        }
+        return diff > 0 ? "In " + s : s + " ago";
+    }
 }

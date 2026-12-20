@@ -23,6 +23,8 @@ final class Ui {
     final Context ctx;
     final boolean dark;
     final int bg, surface, text, sub, line, accent, accentSoft, onAccent, sun, moon, danger;
+    /** Small steps apart so the parts of a screen read as parts: a card's edge, the bottom panel and its chosen-item mark. */
+    final int edge, panel, panelMark;
 
     static final Typeface MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL);
     static final Typeface LIGHT = Typeface.create("sans-serif-light", Typeface.NORMAL);
@@ -35,10 +37,12 @@ final class Ui {
             bg = 0xFF0E1116; surface = 0xFF171B22; text = 0xFFECEFF4; sub = 0xFF9AA3AF; line = 0xFF262C36;
             accent = 0xFF7AB0FF; accentSoft = 0xFF1B2A42; onAccent = 0xFF0B1220;
             sun = 0xFFF5B83D; moon = 0xFF9AA5E8; danger = 0xFFF0605A;
+            edge = 0xFF232A35; panel = 0xFF1A2130; panelMark = 0xFF26375A;
         } else {
             bg = 0xFFF4F6F9; surface = 0xFFFFFFFF; text = 0xFF12161C; sub = 0xFF66707D; line = 0xFFE3E7ED;
             accent = 0xFF2563EB; accentSoft = 0xFFE7EEFD; onAccent = 0xFFFFFFFF;
             sun = 0xFFF0A020; moon = 0xFF5B66C9; danger = 0xFFDC3B33;
+            edge = 0xFFE1E6ED; panel = 0xFFEAEFF7; panelMark = 0xFFFFFFFF;
         }
     }
 
@@ -101,6 +105,13 @@ final class Ui {
         GradientDrawable g = new GradientDrawable();
         g.setColor(color);
         g.setCornerRadius(dp(radiusDp));
+        return g;
+    }
+
+    /** A card: surface colour with a hairline edge, so it stands apart from the background and its neighbours. */
+    GradientDrawable card(float radiusDp) {
+        GradientDrawable g = round(surface, radiusDp);
+        g.setStroke(Math.max(1, dp(1)), edge);
         return g;
     }
 

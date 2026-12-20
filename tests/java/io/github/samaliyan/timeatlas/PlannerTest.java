@@ -63,6 +63,21 @@ public final class PlannerTest {
         check(Calendars.jalaliMonth(1405, 1).equals("\u2067فروردین ۱۴۰۵\u2069"), "Persian month title");
         check(Calendars.hijriLabel(LocalDate.of(2025, 6, 27)).equals("\u2067۱ محرم ۱۴۴۷\u2069"), "Hijri label in Persian");
         check(Calendars.hijriLabel(LocalDate.of(2040, 1, 1)).endsWith("\u2069 ≈"), "approximate Hijri marked outside the Persian text");
+        int march = Calendars.monthIndex(LocalDate.of(2027, 3, 15), true);
+        check(Calendars.monthFirst(march, true).equals(LocalDate.of(2027, 3, 1)) && Calendars.monthLast(march, true).equals(LocalDate.of(2027, 3, 31)), "Gregorian month index");
+        check(Calendars.monthInOthers(march, true).startsWith("\u2067۱۰ اسفند ۱۴۰۵ – ۱۱ فروردین ۱۴۰۶\u2069"),
+                "March 2027 in Persian (" + Calendars.monthInOthers(march, true) + ")");
+        check(Calendars.monthOtherShort(march, true).equals("\u2067اسفند – فروردین\u2069"), "March 2027 short Persian");
+        int esfand = Calendars.monthIndex(LocalDate.of(2027, 3, 1), false);
+        check(Calendars.monthFirst(esfand, false).equals(LocalDate.of(2027, 2, 20)), "Esfand 1405 starts 20 Feb 2027 (" + Calendars.monthFirst(esfand, false) + ")");
+        check(Calendars.monthInOthers(esfand, false).startsWith("20 Feb – 20 Mar 2027"), "Esfand 1405 in Gregorian (" + Calendars.monthInOthers(esfand, false) + ")");
+        check(Calendars.monthOtherShort(esfand, false).equals("Feb – Mar"), "Esfand short Gregorian");
+        int dey = Calendars.monthIndex(LocalDate.of(2026, 12, 25), false);
+        check(Calendars.monthInOthers(dey, false).startsWith("22 Dec 2026 – 20 Jan 2027"), "Dey across years (" + Calendars.monthInOthers(dey, false) + ")");
+        check(Calendars.monthFirst(Calendars.monthIndex(LocalDate.of(2027, 1, 5), false) + 1, false).equals(Calendars.fromJalali(1405, 11, 1)), "next Persian month");
+        check(Calendars.monthsFromNow(0).equals("This month") && Calendars.monthsFromNow(1).equals("Next month") && Calendars.monthsFromNow(-1).equals("Last month"), "months from now: near");
+        check(Calendars.monthsFromNow(3).equals("In 3 months") && Calendars.monthsFromNow(-14).equals("1 year, 2 months ago") && Calendars.monthsFromNow(24).equals("In 2 years"),
+                "months from now: far (" + Calendars.monthsFromNow(-14) + ")");
         LocalDate t0 = LocalDate.of(2026, 12, 20);
         check(Calendars.fromToday(t0, t0).equals("Today"), "from today: today");
         check(Calendars.fromToday(t0, t0.plusDays(1)).equals("Tomorrow"), "from today: tomorrow");
