@@ -63,6 +63,16 @@ public final class PlannerTest {
         check(Calendars.jalaliMonth(1405, 1).equals("\u2067فروردین ۱۴۰۵\u2069"), "Persian month title");
         check(Calendars.hijriLabel(LocalDate.of(2025, 6, 27)).equals("\u2067۱ محرم ۱۴۴۷\u2069"), "Hijri label in Persian");
         check(Calendars.hijriLabel(LocalDate.of(2040, 1, 1)).endsWith("\u2069 ≈"), "approximate Hijri marked outside the Persian text");
+        LocalDate t0 = LocalDate.of(2026, 12, 20);
+        check(Calendars.fromToday(t0, t0).equals("Today"), "from today: today");
+        check(Calendars.fromToday(t0, t0.plusDays(1)).equals("Tomorrow"), "from today: tomorrow");
+        check(Calendars.fromToday(t0, t0.minusDays(1)).equals("Yesterday"), "from today: yesterday");
+        check(Calendars.fromToday(t0, t0.plusDays(12)).equals("In 12 days"), "from today: in 12 days");
+        check(Calendars.fromToday(t0, t0.minusDays(3)).equals("3 days ago"), "from today: 3 days ago");
+        check(Calendars.fromToday(t0, LocalDate.of(2028, 1, 24)).equals("In 400 days  ·  1 year, 1 month, 4 days"),
+                "from today: 400 days (" + Calendars.fromToday(t0, LocalDate.of(2028, 1, 24)) + ")");
+        check(Calendars.fromToday(t0, LocalDate.of(2025, 12, 20)).equals("365 days ago  ·  1 year"),
+                "from today: a year ago (" + Calendars.fromToday(t0, LocalDate.of(2025, 12, 20)) + ")");
         check(Calendars.otherMonths(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31), true)
                 .startsWith("\u2067آذر – دی ۱۴۰۵\u2069"), "other months in Persian (" + Calendars.otherMonths(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31), true) + ")");
         // Week start: Saturday (default), Sunday, Monday.

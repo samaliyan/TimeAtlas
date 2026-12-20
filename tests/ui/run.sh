@@ -33,7 +33,8 @@ expect_not() { [ -z "$(nfind "$1" "${2:-}")" ] && log "ok: no '$1'" || fail "did
 back() { adb shell input keyevent KEYCODE_BACK; sleep 0.8; }
 maybe_tap() { for l in "$@"; do p=$(nfind "$l"); if [ -n "$p" ]; then adb shell input tap $p; sleep 1; log "tapped optional '$l'"; return 0; fi; done; return 0; }
 # scroll_to LABEL [regex] → swipes up until the node is on screen (max 6 swipes)
-scroll_to() { for i in 1 2 3 4 5 6; do [ -n "$(nfind "$1" "${2:-}")" ] && return 0; adb shell input swipe 540 1700 540 900 400; sleep 0.7; done; fail "cannot scroll to '$1'"; return 1; }
+SCROLL_FROM=1700   # where scroll_to starts its swipes (higher on screens with a bottom panel)
+scroll_to() { for i in 1 2 3 4 5 6; do [ -n "$(nfind "$1" "${2:-}")" ] && return 0; adb shell input swipe 540 $SCROLL_FROM 540 $((SCROLL_FROM - 800)) 400; sleep 0.7; done; fail "cannot scroll to '$1'"; return 1; }
 clear_field() { adb shell input keyevent KEYCODE_MOVE_END; for i in $(seq 1 30); do adb shell input keyevent KEYCODE_DEL; done; }
 JALALI='[۰-۹]+ (فروردین|اردیبهشت|خرداد|تیر|مرداد|شهریور|مهر|آبان|آذر|دی|بهمن|اسفند)'          # Persian date in Persian letters and digits
 
@@ -224,12 +225,24 @@ back
 MONTHS='^\u2067?(فروردین|اردیبهشت|خرداد|تیر|مرداد|شهریور|مهر|آبان|آذر|دی|بهمن|اسفند) [۰-۹]{4}\u2069?$'
 title_text() { dump; python3 -c "import re,sys; t=open(sys.argv[1]).read(); m=re.search(r'text=\"[\u2066-\u2069]?((فروردین|اردیبهشت|خرداد|تیر|مرداد|شهریور|مهر|آبان|آذر|دی|بهمن|اسفند|January|February|March|April|May|June|July|August|September|October|November|December) [0-9۰-۹]{4})[\u2066-\u2069]?\"', t); print(m.group(1) if m else '')" "$OUT/.ui.xml"; }
 tap "Calendar"
+SCROLL_FROM=1350                                  # the date ruler panel is at the bottom
 shot 15k_calendar_month 1.5
+expect "date ruler" "^Date ruler, "
+P=$(nfind "date ruler" "^Date ruler, ")
+if [ -n "$P" ]; then
+  set -- $P
+  adb shell input swipe 800 $2 300 $2 600          # drag the days to the left = later days
+  sleep 1
+  expect "ruler moved to a later day" "^In [0-9]+ days|^Tomorrow$"
+  shot 15k2_date_ruler 1
+  tap "Today"
+  expect_not "Today brings the ruler back" "^In [0-9]+ days"
+fi
 expect "Persian month title" "$MONTHS"
-expect "Persian weekday" "^(شنبه|یکشنبه|دوشنبه|سه‌شنبه|چهارشنبه|پنجشنبه|جمعه)$"
+expect "month grid days are TalkBack items" "^(Saturday|Sunday|Monday|Tuesday|Wednesday|Thursday|Friday), .*, Today(\.|$)"
+scroll_to "Persian weekday" "^(شنبه|یکشنبه|دوشنبه|سه‌شنبه|چهارشنبه|پنجشنبه|جمعه)$"
 expect "Hijri date in Persian" "(محرم|صفر|ربیع|جمادی|رجب|شعبان|رمضان|شوال|ذی‌)"
 expect_not "no Latin Persian month names" "(Farvardin|Ordibehesht|Khordad|Mordad|Shahrivar|Aban|Azar|Bahman|Esfand|Muharram|Jumada|Sha'ban)"
-expect "month grid days are TalkBack items" "^(Saturday|Sunday|Monday|Tuesday|Wednesday|Thursday|Friday), .*, Today$"
 scroll_to "This month"
 expect "Persian occasion text" "[آ-ی]{4}"
 shot 15l_calendar_month_list 1
@@ -251,8 +264,8 @@ scroll_to "Friday card" "^Friday"
 shot 15m2_calendar_week_end 1
 tap "Year"
 shot 15n_calendar_year 1
-expect "year hint" "^Tap a month"
 expect "year months are TalkBack items" "^(فروردین|اردیبهشت|خرداد)(, [0-9]+ holidays?)?$"
+scroll_to "year hint" "^Tap a month"
 # Week starts on Monday (a setting), then back to Saturday
 first_day() { dump; python3 -c "import re,sys; t=open(sys.argv[1]).read(); m=re.search(r'text=\"(Saturday|Sunday|Monday|Tuesday|Wednesday|Thursday|Friday)', t); print(m.group(1) if m else '')" "$OUT/.ui.xml"; }
 tap "More options"; tap "Week starts on"; tap "Monday"
@@ -280,6 +293,7 @@ expect "Gregorian month title" "^(January|February|March|April|May|June|July|Aug
 tap "More options"
 tap "Gregorian months"
 tap "Today"
+SCROLL_FROM=1700
 back
 
 # 10. Settings and widget settings
