@@ -127,6 +127,15 @@ final class YearView extends View {
         a11y.invalidate();
     }
 
+    /** Top and bottom of a month's block, in this view's pixels. */
+    int blockTop(int m) {
+        return (int) ((m / 3) * blockH());
+    }
+
+    int blockBottom(int m) {
+        return (int) ((m / 3 + 1) * blockH());
+    }
+
     private float blockH() {
         float cell = (getWidth() / 3f - 8 * dp) / 7f;
         return 26 * dp * fs + OTHER * dp * fs + 14 * dp * fs + 6 * cell * 0.95f + 12 * dp;

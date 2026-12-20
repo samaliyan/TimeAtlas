@@ -2,7 +2,7 @@
 
 ## 1.8 — 2026-12-20
 
-- Calendar, year view: the month on the ruler is filled and framed in the year grid, so you see at once where it is; it moves with the ruler, not only when it stops.
+- Calendar, year view: the month on the ruler is filled and framed in the year grid, so you see at once where it is; it moves with the ruler, not only when it stops, and the year scrolls by itself so that month is never hidden under the ruler panel.
 - The calendar follows the date ruler while it moves, also across months and weeks and during a fling.
 
 ## 1.7 — 2026-12-20

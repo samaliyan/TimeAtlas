@@ -343,6 +343,7 @@ public final class CalendarActivity extends Activity {
             if (view == VIEW_YEAR && yearView != null && Math.floorDiv(idx, 12) == yearShown) {
                 selected = target;
                 yearView.setSelected(Math.floorMod(idx, 12));
+                showMonthInYear();
             } else if (settled || liveOk()) {
                 selected = target;
                 render();
@@ -364,6 +365,20 @@ public final class CalendarActivity extends Activity {
             selected = d;                       // the calendar moves with the ruler, also into the next month or week
             render();
         }
+    }
+
+    /** Scrolls the year grid so the chosen month's block is not hidden (under the ruler panel or above). */
+    private void showMonthInYear() {
+        final YearView yv = yearView;
+        scroll.post(() -> {
+            if (yv != yearView || view != VIEW_YEAR || yv.getParent() == null) return;
+            int m = greg ? selected.getMonthValue() - 1 : Calendars.toJalali(selected)[1] - 1;
+            int base = yv.getTop() + ((View) yv.getParent()).getTop();
+            int top = base + yv.blockTop(m), bottom = base + yv.blockBottom(m);
+            int y = scroll.getScrollY(), h = scroll.getHeight();
+            if (bottom > y + h) scroll.smoothScrollTo(0, bottom - h + ui.dp(8));
+            else if (top < y) scroll.smoothScrollTo(0, Math.max(0, top - ui.dp(8)));
+        });
     }
 
     private long lastLive;
@@ -629,6 +644,7 @@ public final class CalendarActivity extends Activity {
         yearShown = greg ? selected.getYear() : Calendars.toJalali(selected)[0];
         int sel = greg ? selected.getMonthValue() - 1 : Calendars.toJalali(selected)[1] - 1;
         yv.setData(names, firsts, lengths, current, sel, occ, today, !greg);
+        showMonthInYear();                     // the chosen month (the ruler's) is always in sight
         yv.setListener(new YearView.Listener() {
             @Override public void onMonth(int m) {
                 LocalDate f = firsts[m];
