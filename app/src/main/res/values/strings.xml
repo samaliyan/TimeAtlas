@@ -282,6 +282,7 @@
     <string name="calendar_widget_description">This month with Iran\'s holidays</string>
     <string name="update_ready">TimeAtlas update ready</string>
     <string name="update_ready_text">Tap to install the new version.</string>
+    <string name="date_ruler_description">Date ruler, %1$s. Swipe left or right to change the day.</string>
     <string name="ruler_description">Time ruler, %1$s, %2$s. Swipe left or right to change the time.</string>
     <string name="undo">Undo</string>
     <string name="city_removed">%1$s removed</string>

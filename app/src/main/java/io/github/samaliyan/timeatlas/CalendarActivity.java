@@ -54,6 +54,8 @@ public final class CalendarActivity extends Activity {
     private ScrollView scroll;
     private MonthView monthView;
     private LinearLayout dayCardSlot;
+    private DateRulerView dateRuler;
+    private TextView rulerWeek, rulerFrom, rulerMain, rulerOther;
     private GestureDetector swipe;
     private int red, amber;
     private final Runnable holidaysChanged = () -> {
@@ -156,7 +158,16 @@ public final class CalendarActivity extends Activity {
         super.onDestroy();
     }
 
+    private boolean onRulerTouch;      // a gesture that started on the date ruler is not a month swipe
+
     @Override public boolean dispatchTouchEvent(MotionEvent ev) {
+        if (ev.getActionMasked() == MotionEvent.ACTION_DOWN && dateRuler != null) {
+            int[] at = new int[2];
+            dateRuler.getLocationOnScreen(at);
+            float y = ev.getRawY();
+            onRulerTouch = y >= at[1] && y <= at[1] + dateRuler.getHeight();
+        }
+        if (onRulerTouch) return super.dispatchTouchEvent(ev);
         boolean flung = swipe != null && swipe.onTouchEvent(ev);
         if (flung && ev.getActionMasked() == MotionEvent.ACTION_UP) {
             ev.setAction(MotionEvent.ACTION_CANCEL);     // a swipe is not also a tap on the row under the finger
@@ -188,6 +199,7 @@ public final class CalendarActivity extends Activity {
         TextView todayBtn = ui.pill(getString(R.string.today), false);
         todayBtn.setOnClickListener(v -> {
             selected = today();
+            dateRuler.jumpTo(selected);
             render();
         });
         bar.addView(todayBtn);
@@ -251,7 +263,91 @@ public final class CalendarActivity extends Activity {
         content.setPadding(ui.dp(12), ui.dp(4), ui.dp(12), ui.dp(24));
         scroll.addView(content);
         root.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        root.addView(rulerPanel());
         return root;
+    }
+
+    /**
+     * Bottom panel, like the main screen's time ruler: drag the days left or right and the Persian, Gregorian
+     * and Hijri date, the weekday and the distance from today change at once. A tap on the dates opens the
+     * converter for typing an exact date.
+     */
+    private View rulerPanel() {
+        boolean wide = getResources().getConfiguration().orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+        LinearLayout p = new LinearLayout(this);
+        p.setOrientation(LinearLayout.VERTICAL);
+        android.graphics.drawable.GradientDrawable bgd = new android.graphics.drawable.GradientDrawable();
+        bgd.setColor(ui.surface);
+        float r = ui.dp(28);
+        bgd.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
+        p.setBackground(bgd);
+        p.setElevation(ui.dp(8));
+        p.setPadding(0, ui.dp(wide ? 6 : 12), 0, ui.dp(6));
+
+        LinearLayout text = new LinearLayout(this);
+        text.setOrientation(LinearLayout.VERTICAL);
+        text.setPadding(ui.dp(20), ui.dp(2), ui.dp(20), ui.dp(4));
+        text.setBackground(ui.ripple(null, 0));
+        text.setOnClickListener(v -> convertDialog());
+        rulerWeek = ui.line(13, ui.sub, Ui.REGULAR);
+        text.addView(rulerWeek);
+        LinearLayout mid = new LinearLayout(this);
+        mid.setGravity(Gravity.CENTER_VERTICAL);
+        rulerMain = ui.line(wide ? 16 : 19, ui.text, Ui.MEDIUM);
+        rulerMain.setPadding(0, ui.dp(2), ui.dp(8), 0);
+        mid.addView(rulerMain, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        rulerFrom = ui.line(14, ui.accent, Ui.MEDIUM);
+        mid.addView(rulerFrom);
+        text.addView(mid);
+        rulerOther = ui.line(14, ui.sub, Ui.REGULAR);
+        if (!wide) text.addView(rulerOther);
+        p.addView(text);
+
+        dateRuler = new DateRulerView(this);
+        dateRuler.setColors(ui.text, ui.sub, ui.line, ui.accent, ui.accentSoft, red, ui.surface);
+        dateRuler.setRed(d -> CalendarData.red(occ, d));
+        dateRuler.setGregorian(greg);
+        dateRuler.setDate(selected);
+        dateRuler.setListener(this::onRuler);
+        p.addView(dateRuler, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(72)));
+        showRulerDate(selected);
+        return p;
+    }
+
+    /** The ruler moved to a day: the panel follows at once, the calendar when it is cheap or the ruler stops. */
+    private void onRuler(LocalDate d, boolean settled) {
+        showRulerDate(d);
+        boolean sameMonth = view == VIEW_MONTH && monthStart(d).equals(monthStart(selected));
+        if (settled) {
+            if (d.equals(selected)) return;
+            if (sameMonth) selectInMonth(d);
+            else {
+                selected = d;
+                render();
+                scroll.scrollTo(0, 0);
+            }
+        } else if (sameMonth) {
+            selectInMonth(d);
+        } else if (view == VIEW_MONTH && !dateRuler.isFlinging()) {
+            selected = d;                       // a slow drag into the next month shows it right away
+            render();
+        }
+    }
+
+    private void showRulerDate(LocalDate d) {
+        if (rulerMain == null) return;
+        String[] lab = CalendarData.labels(d);
+        // "In 400 days" next to the date; "1 year, 1 month, 4 days" after the weekday.
+        String[] from = Calendars.fromToday(today(), d).split("  ·  ", 2);
+        rulerWeek.setText(d.getDayOfWeek().getDisplayName(TextStyle.FULL, Locale.ENGLISH) + "  ·  " + Week.faName(d.getDayOfWeek())
+                + (from.length > 1 ? "  ·  " + from[1] : ""));
+        rulerFrom.setText(from[0]);
+        String other = greg ? lab[0] + "  ·  " + lab[2] : lab[1] + "  ·  " + lab[2];
+        boolean wide = rulerOther.getParent() == null;
+        rulerMain.setText(greg ? lab[1] : lab[0]);
+        if (wide) rulerMain.append("  ·  " + other);
+        rulerOther.setText(other);
+        rulerMain.setTextColor(CalendarData.red(occ, d) ? red : ui.text);
     }
 
     // ------------------------------------------------------------------ navigation
@@ -303,6 +399,11 @@ public final class CalendarActivity extends Activity {
             b.setBackground(ui.ripple(ui.round(on ? ui.accent : ui.accentSoft, 20), 20));
         }
         content.removeAllViews();
+        if (dateRuler != null) {
+            dateRuler.setGregorian(greg);
+            dateRuler.setDate(selected);
+            if (!dateRuler.isBusy()) showRulerDate(selected);
+        }
         addPhoneHint();
         if (view == VIEW_WEEK) renderWeek();
         else if (view == VIEW_MONTH) renderMonth();
@@ -398,6 +499,10 @@ public final class CalendarActivity extends Activity {
             return;
         }
         selected = day;
+        if (dateRuler != null && !dateRuler.isBusy()) {
+            dateRuler.setDate(day);
+            showRulerDate(day);
+        }
         monthView.setSelected(day);
         dayCardSlot.removeAllViews();
         dayCardSlot.addView(dayCard(day, cacheForeign, cacheEvents, true));

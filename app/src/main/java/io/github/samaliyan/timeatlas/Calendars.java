@@ -353,4 +353,31 @@ public final class Calendars {
         if (m1.equals(m2)) return m1 + " " + y2;
         return m1 + " – " + m2 + " " + y2;
     }
+
+    /**
+     * How far a day is from today, for the date ruler: "Today", "Tomorrow", "Yesterday", "In 12 days",
+     * "3 days ago"; from 30 days on also in years, months and days: "In 400 days · 1 year, 1 month, 4 days".
+     */
+    static String fromToday(LocalDate today, LocalDate d) {
+        long n = d.toEpochDay() - today.toEpochDay();
+        if (n == 0) return "Today";
+        if (n == 1) return "Tomorrow";
+        if (n == -1) return "Yesterday";
+        long a = Math.abs(n);
+        String days = a + " days";
+        String s = n > 0 ? "In " + days : days + " ago";
+        if (a < 30) return s;
+        java.time.Period p = java.time.Period.between(n > 0 ? today : d, n > 0 ? d : today);
+        StringBuilder b = new StringBuilder();
+        unit(b, p.getYears(), "year");
+        unit(b, p.getMonths(), "month");
+        unit(b, p.getDays(), "day");
+        return s + "  ·  " + b;
+    }
+
+    private static void unit(StringBuilder b, int n, String name) {
+        if (n == 0) return;
+        if (b.length() > 0) b.append(", ");
+        b.append(n).append(' ').append(name).append(n == 1 ? "" : "s");
+    }
 }
