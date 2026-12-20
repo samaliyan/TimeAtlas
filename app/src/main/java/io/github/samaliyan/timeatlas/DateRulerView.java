@@ -36,6 +36,7 @@ final class DateRulerView extends View {
     }
 
     private static final int RANGE_DAYS = 200 * 366;
+    static final int HEIGHT_DP = 58;
 
     private final OverScroller scroller;
     private final GestureDetector gestures;
@@ -98,18 +99,18 @@ final class DateRulerView extends View {
         });
         float sp = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 1, c.getResources().getDisplayMetrics());
         num.setTextAlign(Paint.Align.CENTER);
-        num.setTextSize(16 * sp);
+        num.setTextSize(15 * sp);
         num.setTypeface(Ui.MEDIUM);
         num.setFontFeatureSettings("tnum");
         week.setTextAlign(Paint.Align.CENTER);
-        week.setTextSize(10 * sp);
+        week.setTextSize(9.5f * sp);
         week.setTypeface(Ui.REGULAR);
-        month.setTextSize(12 * sp);
+        month.setTextSize(11 * sp);
         month.setTypeface(Ui.MEDIUM);
         tick.setStrokeCap(Paint.Cap.ROUND);
         setFocusable(true);
         setHapticFeedbackEnabled(true);
-        setMinimumHeight(Math.round(72 * dp));
+        setMinimumHeight(Math.round(HEIGHT_DP * dp));
     }
 
     void setListener(Listener l) {
@@ -266,11 +267,11 @@ final class DateRulerView extends View {
         if (w == 0) return;
         float cx = w / 2f;
         double pos = centerPos();
-        float monthY = 14 * dp, numY = 40 * dp, weekY = 55 * dp, bottom = h - 4 * dp;
+        float monthY = 12 * dp, numY = 34 * dp, weekY = 47 * dp, bottom = h - 2 * dp;
         long today = LocalDate.now().toEpochDay();
 
         // The chosen day: a soft pill under the centre.
-        cell.set(cx - pxPerDay / 2f + 3 * dp, 21 * dp, cx + pxPerDay / 2f - 3 * dp, 62 * dp);
+        cell.set(cx - pxPerDay / 2f + 3 * dp, 16 * dp, cx + pxPerDay / 2f - 3 * dp, 55 * dp);
         mark.setColor(colSoft);
         c.drawRoundRect(cell, 12 * dp, 12 * dp, mark);
 
@@ -295,14 +296,14 @@ final class DateRulerView extends View {
                     x, weekY, week);
             if (e == today) {
                 mark.setColor(colAccent);
-                c.drawCircle(x, weekY + 5 * dp, 2.2f * dp, mark);
+                c.drawCircle(x, weekY + 4 * dp, 2f * dp, mark);
             }
             float left = x - pxPerDay / 2f;
             if (dayOfMonth == 1) {
                 // A new month: a tall line and its name.
                 tick.setColor(colSub);
                 tick.setStrokeWidth(1.5f * dp);
-                c.drawLine(left, 4 * dp, left, bottom, tick);
+                c.drawLine(left, 2 * dp, left, bottom, tick);
                 String name = greg ? java.time.Month.of(monthIndex).getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.ENGLISH)
                         + (monthIndex == 1 ? " " + d.getYear() : "")
                         : Calendars.JALALI_MONTHS[monthIndex - 1] + (monthIndex == 1 ? " " + Calendars.fa(Calendars.toJalali(d)[0]) : "");
@@ -310,7 +311,7 @@ final class DateRulerView extends View {
             } else {
                 tick.setColor(colLine);
                 tick.setStrokeWidth(1 * dp);
-                c.drawLine(left, bottom - 6 * dp, left, bottom, tick);
+                c.drawLine(left, bottom - 5 * dp, left, bottom, tick);
             }
         }
         float f = 40 * dp;
@@ -319,7 +320,7 @@ final class DateRulerView extends View {
     }
 
     @Override protected void onMeasure(int wSpec, int hSpec) {
-        int h = resolveSize(Math.round(72 * dp), hSpec);
+        int h = resolveSize(Math.round(HEIGHT_DP * dp), hSpec);
         super.onMeasure(wSpec, MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY));
     }
 

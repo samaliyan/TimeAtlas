@@ -55,7 +55,7 @@ public final class CalendarActivity extends Activity {
     private MonthView monthView;
     private LinearLayout dayCardSlot;
     private DateRulerView dateRuler;
-    private TextView rulerWeek, rulerFrom, rulerMain, rulerOther;
+    private TextView rulerFrom, rulerMain, rulerOther;
     private GestureDetector swipe;
     private int red, amber;
     private final Runnable holidaysChanged = () -> {
@@ -282,24 +282,24 @@ public final class CalendarActivity extends Activity {
         bgd.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
         p.setBackground(bgd);
         p.setElevation(ui.dp(8));
-        p.setPadding(0, ui.dp(wide ? 6 : 12), 0, ui.dp(6));
+        p.setPadding(0, ui.dp(6), 0, ui.dp(2));
 
+        // Kept small so the day card above stays in sight: the date with its weekday and the distance from
+        // today, then the other two calendars.
         LinearLayout text = new LinearLayout(this);
         text.setOrientation(LinearLayout.VERTICAL);
-        text.setPadding(ui.dp(20), ui.dp(2), ui.dp(20), ui.dp(4));
+        text.setPadding(ui.dp(20), ui.dp(2), ui.dp(20), 0);
         text.setBackground(ui.ripple(null, 0));
         text.setOnClickListener(v -> convertDialog());
-        rulerWeek = ui.line(13, ui.sub, Ui.REGULAR);
-        text.addView(rulerWeek);
-        LinearLayout mid = new LinearLayout(this);
-        mid.setGravity(Gravity.CENTER_VERTICAL);
-        rulerMain = ui.line(wide ? 16 : 19, ui.text, Ui.MEDIUM);
-        rulerMain.setPadding(0, ui.dp(2), ui.dp(8), 0);
-        mid.addView(rulerMain, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        rulerFrom = ui.line(14, ui.accent, Ui.MEDIUM);
-        mid.addView(rulerFrom);
-        text.addView(mid);
-        rulerOther = ui.line(14, ui.sub, Ui.REGULAR);
+        LinearLayout top = new LinearLayout(this);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        rulerMain = ui.line(16, ui.text, Ui.MEDIUM);
+        rulerMain.setPadding(0, 0, ui.dp(8), 0);
+        top.addView(rulerMain, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        rulerFrom = ui.line(13, ui.accent, Ui.MEDIUM);
+        top.addView(rulerFrom);
+        text.addView(top);
+        rulerOther = ui.line(12, ui.sub, Ui.REGULAR);
         if (!wide) text.addView(rulerOther);
         p.addView(text);
 
@@ -309,7 +309,7 @@ public final class CalendarActivity extends Activity {
         dateRuler.setGregorian(greg);
         dateRuler.setDate(selected);
         dateRuler.setListener(this::onRuler);
-        p.addView(dateRuler, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(72)));
+        p.addView(dateRuler, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(DateRulerView.HEIGHT_DP)));
         showRulerDate(selected);
         return p;
     }
@@ -337,16 +337,20 @@ public final class CalendarActivity extends Activity {
     private void showRulerDate(LocalDate d) {
         if (rulerMain == null) return;
         String[] lab = CalendarData.labels(d);
-        // "In 400 days" next to the date; "1 year, 1 month, 4 days" after the weekday.
+        // "In 400 days" next to the date; "1 year, 1 month, 4 days" after the other calendars.
         String[] from = Calendars.fromToday(today(), d).split("  ·  ", 2);
-        rulerWeek.setText(d.getDayOfWeek().getDisplayName(TextStyle.FULL, Locale.ENGLISH) + "  ·  " + Week.faName(d.getDayOfWeek())
-                + (from.length > 1 ? "  ·  " + from[1] : ""));
         rulerFrom.setText(from[0]);
-        String other = greg ? lab[0] + "  ·  " + lab[2] : lab[1] + "  ·  " + lab[2];
         boolean wide = rulerOther.getParent() == null;
-        rulerMain.setText(greg ? lab[1] : lab[0]);
-        if (wide) rulerMain.append("  ·  " + other);
-        rulerOther.setText(other);
+        String other = greg ? lab[0] + "  ·  " + lab[2] : lab[1] + "  ·  " + lab[2];
+        android.text.SpannableStringBuilder main = new android.text.SpannableStringBuilder(greg ? lab[1] : lab[0]);
+        int at = main.length();
+        main.append("   ").append(d.getDayOfWeek().getDisplayName(TextStyle.FULL, Locale.ENGLISH));
+        if (wide) main.append("  ·  ").append(other);
+        main.setSpan(new android.text.style.ForegroundColorSpan(ui.sub), at, main.length(), 0);
+        main.setSpan(new android.text.style.RelativeSizeSpan(0.82f), at, main.length(), 0);
+        main.setSpan(new android.text.style.TypefaceSpan("sans-serif"), at, main.length(), 0);
+        rulerMain.setText(main);
+        rulerOther.setText(other + (from.length > 1 ? "  ·  " + from[1] : ""));
         rulerMain.setTextColor(CalendarData.red(occ, d) ? red : ui.text);
     }
 
