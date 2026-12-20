@@ -272,6 +272,7 @@ if [ -n "$P" ]; then
   adb shell input swipe 700 $2 400 $2 600          # a few months later
   sleep 1
   expect "month ruler moved" "^(Next month|In [0-9]+ months)$"
+  expect "chosen month is marked in the year grid" "^(فروردین|اردیبهشت|خرداد|تیر|مرداد|شهریور|مهر|آبان|آذر|دی|بهمن|اسفند), .*"
   shot 15n3_month_ruler 1
   tap "Today"
 fi
